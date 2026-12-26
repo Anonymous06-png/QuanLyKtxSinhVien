@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/**/*.cs;../Students/Core/**/*.cs;../Rooms/Core/**/*.cs;../Contracts/Core/**/*.cs;../Home/Core/**/*.cs" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="[10.0.12]" />
+    <PackageReference Include="SQLitePCLRaw.core" Version="[3.0.2]" />
+    <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="[3.0.2]" />
+    <PackageReference Include="SQLitePCLRaw.provider.sqlite3" Version="[3.0.2]" />
+  </ItemGroup>
+</Project>

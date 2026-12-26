@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <RootNamespace>Ktx.Desktop</RootNamespace>
+    <AssemblyName>Ktx.Desktop</AssemblyName>
+    <AssemblyTitle>QUẢN LÝ KTX SINH VIÊN</AssemblyTitle>
+    <Product>QUẢN LÝ KTX SINH VIÊN</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Ktx.Core.csproj" />
+    <ProjectReference Include="../TV3/UI/Ktx.TV3.UI.csproj" />
+    <Compile Include="../Students/UI/**/*.cs;../Rooms/UI/**/*.cs;../Contracts/UI/**/*.cs" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="[10.0.12]" />
+  </ItemGroup>
+</Project>
