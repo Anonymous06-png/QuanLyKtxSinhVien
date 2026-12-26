@@ -10,12 +10,13 @@
     <RootNamespace>Ktx.Desktop</RootNamespace>
     <AssemblyName>Ktx.Desktop</AssemblyName>
     <AssemblyTitle>QUẢN LÝ KTX SINH VIÊN</AssemblyTitle>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>QUẢN LÝ KTX SINH VIÊN</Product>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Core/Ktx.Core.csproj" />
     <ProjectReference Include="../TV3/UI/Ktx.TV3.UI.csproj" />
-    <Compile Include="../Students/UI/**/*.cs;../Rooms/UI/**/*.cs;../Contracts/UI/**/*.cs" />
+    <Compile Include="../Students/UI/**/*.cs;../Rooms/UI/**/*.cs;../Contracts/UI/**/*.cs;../Accounts/UI/**/*.cs;../Home/UI/**/*.cs;../Controls/**/*.cs" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="[10.0.12]" />
   </ItemGroup>
 </Project>

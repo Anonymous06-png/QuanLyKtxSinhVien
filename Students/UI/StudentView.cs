@@ -1,3 +1,4 @@
+using Ktx.Controls;
 using Ktx.Desktop;
 
 namespace Ktx.Students;
@@ -25,6 +26,7 @@ internal sealed class StudentView : UserControl
         Font = Theme.Face();
         BackColor = Theme.Canvas;
         var tools = Theme.Table(4, 1);
+        tools.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 89));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 82));
@@ -33,13 +35,14 @@ internal sealed class StudentView : UserControl
         _reset.TabIndex = 2;
         _reset.Margin = new Padding(8, 0, 0, 0);
         tools.Controls.Add(Theme.Label("Tìm kiếm", 10, true), 0, 0);
-        tools.Controls.Add(_search, 1, 0);
+        tools.Controls.Add(Theme.Input(_search), 1, 0);
         tools.Controls.Add(_find, 2, 0);
         tools.Controls.Add(_reset, 3, 0);
         Theme.Column(_grid, nameof(Student.MaSV), "Mã sinh viên", 125, bold: true);
         Theme.Column(_grid, nameof(Student.HoTen), "Họ và tên", 228);
         Theme.Column(_grid, nameof(Student.Lop), "Lớp", 100);
         Theme.Column(_grid, nameof(Student.PhongHienThi), "Phòng đang ở", 139);
+        EmptyText.Attach(_grid, "Không tìm thấy sinh viên. Chọn Tất cả để xem toàn bộ.");
         Controls.Add(Theme.Page(Theme.Heading("Sinh viên", _edit, _add), tools, _grid, _status));
 
         _find.Click += async (_, _) => await ReloadAsync();

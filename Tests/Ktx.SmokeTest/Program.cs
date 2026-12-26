@@ -1,4 +1,5 @@
 using System.Text;
+using Ktx.Accounts;
 using Ktx.Contracts;
 using Ktx.Home;
 using Ktx.Shared;
@@ -180,6 +181,72 @@ internal static class Program
             Equal(new HomeStats(3, 3), await t.Home.GetStatsAsync(), "sau khi trả phòng");
         });
 
+        // Đăng nhập
+        await RunAsync("Đăng nhập đúng thì được, tên không phân biệt hoa thường; đăng xuất thì hết phiên", async t =>
+        {
+            Check(t.Accounts.Current is null, "chưa đăng nhập thì Current phải là null");
+            await t.Accounts.LoginAsync(" ADMIN ", AccountBus.DemoPassword);
+            Equal("Quản trị viên", t.Accounts.Current?.HoTen, "người đang đăng nhập");
+            t.Accounts.Logout();
+            Check(t.Accounts.Current is null, "đăng xuất thì Current phải là null");
+        });
+        await RunAsync("Sai mật khẩu, sai tên hoặc để trống đều bị chặn", async t =>
+        {
+            await ThrowsAsync<InvalidOperationException>(() => t.Accounts.LoginAsync("admin", "ktx@2026"), "không đúng");
+            await ThrowsAsync<InvalidOperationException>(
+                () => t.Accounts.LoginAsync("khongco", AccountBus.DemoPassword), "không đúng");
+            await ThrowsAsync<InvalidOperationException>(() => t.Accounts.LoginAsync("' OR 1=1 --", "x"), "không đúng");
+            await ThrowsAsync<ArgumentException>(() => t.Accounts.LoginAsync(" ", "x"), "tên đăng nhập");
+            await ThrowsAsync<ArgumentException>(() => t.Accounts.LoginAsync("admin", ""), "mật khẩu");
+            Check(t.Accounts.Current is null, "bị chặn thì Current phải là null");
+        });
+        await RunAsync("Khởi tạo lại không tạo thêm tài khoản; CSDL không lưu mật khẩu thật", async t =>
+        {
+            await t.InitializeAsync();
+            Equal(1L, await t.NumberAsync("SELECT COUNT(*) FROM TaiKhoan;"), "số tài khoản");
+            Equal(1L, await t.NumberAsync("""
+                SELECT COUNT(*) FROM TaiKhoan WHERE length(Salt)=16 AND length(Hash)=32
+                    AND instr(Hash, CAST('Ktx@2026' AS BLOB))=0;
+                """), "tài khoản chỉ có muối và kết quả băm");
+        });
+        await RunAsync("Database của bản cũ chưa có bảng TaiKhoan: mở được, giữ dữ liệu, đăng nhập được", async t =>
+        {
+            await t.Contracts.CheckInAsync("SV005", "B201", HomNay, HetHan);
+            await t.ExecuteAsync("DROP TABLE TaiKhoan;");
+            await t.InitializeAsync();
+            Equal(5, (await t.Contracts.SearchAsync()).Count, "số hợp đồng sau khi mở lại");
+            Equal(2L, await t.NumberAsync("PRAGMA user_version;"), "user_version");
+            await t.Accounts.LoginAsync(AccountBus.DemoUsername, AccountBus.DemoPassword);
+        });
+
+        // Trang chủ
+        await RunAsync("Hợp đồng sắp hết hạn: chỉ lấy hợp đồng còn hiệu lực, quá hạn hoặc còn tối đa 30 ngày", async t =>
+        {
+            Equal(0, (await t.Contracts.EndingSoonAsync()).Count, "hợp đồng mẫu chưa rõ ngày thì không tính");
+            await t.Contracts.CheckInAsync("SV004", "B201", HomNay.AddDays(-40), HomNay.AddDays(30));
+            await t.Contracts.CheckInAsync("SV005", "B201", HomNay.AddDays(-40), HomNay.AddDays(31));
+            Equal("30 ngày", (await t.Contracts.EndingSoonAsync()).Single().ConLai, "chỉ có SV004, còn lại");
+            await t.ExecuteAsync($"UPDATE HopDong SET NgayKetThuc = '{HomNay.AddDays(-2):yyyy-MM-dd}' WHERE MaSV = 'SV005';");
+            var rows = await t.Contracts.EndingSoonAsync();
+            Equal("Quá 2 ngày", rows[0].ConLai, "quá hạn đứng đầu");
+            await t.Contracts.CheckOutAsync(await t.ActiveIdAsync("SV005"), HomNay, "Kỳ", "");
+            Equal(1, (await t.Contracts.EndingSoonAsync()).Count, "đã trả phòng thì không còn trong danh sách");
+        });
+        await RunAsync("Phòng còn nợ và doanh thu tháng này đổi đúng sau khi thu tiền", async t =>
+        {
+            Equal(0, (await t.Billing.DebtRoomsAsync()).Count, "chưa có hóa đơn");
+            Equal(0m, await t.Billing.RevenueThisMonthAsync(), "chưa có doanh thu");
+            await t.Billing.CreateRoomInvoiceAsync("A101", "2026-01", 10, 5, 1_200_000, 3_000, 10_000);
+            var debt = (await t.Billing.DebtRoomsAsync()).Single();
+            Equal("A101", debt.MaPhong, "phòng nợ");
+            Equal(1, debt.SoHoaDon, "số hóa đơn nợ");
+            var invoice = (await t.Billing.InvoicesAsync("", "", true)).Single();
+            Equal(invoice.TongTien, debt.TongNo, "tiền nợ");
+            await t.Billing.PayAsync(invoice.Id, "Quản lý A");
+            Equal(0, (await t.Billing.DebtRoomsAsync()).Count, "hết nợ");
+            Equal((decimal)invoice.TongTien, await t.Billing.RevenueThisMonthAsync(), "doanh thu tháng này");
+        });
+
         Console.WriteLine($"Kết quả: {_pass} PASS, {_fail} FAIL");
         return _fail == 0 ? 0 : 1;
     }
@@ -238,6 +305,7 @@ internal sealed class TestDb
     public ContractBus Contracts { get; }
     public BillingBus Billing { get; }
     public HomeBus Home { get; }
+    public AccountBus Accounts { get; }
 
     public TestDb(string path)
     {
@@ -247,6 +315,7 @@ internal sealed class TestDb
         Contracts = new ContractBus(_contractDal);
         Billing = new BillingBus(_billingDal);
         Home = new HomeBus(new HomeDal(_db));
+        Accounts = new AccountBus(new AccountDal(_db));
     }
 
     // Cùng thứ tự với App/Program.cs.
@@ -255,6 +324,7 @@ internal sealed class TestDb
         await _db.InitializeAsync();
         await _contractDal.InitializeAsync();
         await _billingDal.InitializeAsync();
+        await Accounts.InitializeAsync();
     }
 
     public async Task<long> ActiveIdAsync(string maSV) =>

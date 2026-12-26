@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using Ktx.Controls;
 
 namespace Ktx.Desktop;
 
@@ -19,6 +20,14 @@ internal static class Theme
     public static readonly Color Error = HighContrast ? SystemColors.WindowText : Color.FromArgb(156, 40, 36);
     public static readonly Color Blue = HighContrast ? SystemColors.WindowText : Color.FromArgb(42, 80, 151);
     public static readonly Color Sky = HighContrast ? SystemColors.Window : Color.FromArgb(228, 237, 253);
+    // Màu trạng thái: xanh dương = bình thường, vàng = cần chú ý, đỏ = quá hạn hoặc lỗi, xám = đã xong.
+    public static readonly Color Selected = HighContrast ? SystemColors.Highlight : Color.FromArgb(213, 227, 239);
+    public static readonly Color Gray = HighContrast ? SystemColors.Window : Color.FromArgb(233, 238, 243);
+    public static readonly Color Rose = HighContrast ? SystemColors.Window : Color.FromArgb(252, 228, 226);
+    public static readonly Color Amber = HighContrast ? SystemColors.WindowText : Color.FromArgb(129, 69, 8);
+    public static readonly Color Cream = HighContrast ? SystemColors.Window : Color.FromArgb(255, 239, 212);
+    // Lấy biểu tượng của chính tệp exe (App/app.ico) cho góc trái cửa sổ.
+    public static Icon? AppIcon => Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     public static Font Face(float size = 10, bool bold = false) =>
         new("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
 
@@ -37,7 +46,7 @@ internal static class Theme
 
     public static Button Button(string text, bool primary = false)
     {
-        var button = new Button
+        var button = new RoundButton
         {
             Text = text, UseVisualStyleBackColor = false, AutoEllipsis = true,
             FlatStyle = FlatStyle.Flat, Dock = DockStyle.Fill, Font = Face(10, true),
@@ -54,9 +63,27 @@ internal static class Theme
         button.FlatAppearance.BorderSize = primary ? 0 : 1;
         button.FlatAppearance.BorderColor = Border;
         button.FlatAppearance.MouseOverBackColor = HighContrast ? button.BackColor :
-            primary ? Color.FromArgb(0, 87, 76) : Color.FromArgb(230, 240, 245);
+            primary ? Color.FromArgb(0, 87, 76) : Color.FromArgb(236, 242, 246);
         button.FlatAppearance.MouseDownBackColor = HighContrast ? button.BackColor :
             primary ? Color.FromArgb(0, 70, 63) : Color.FromArgb(209, 228, 232);
+    }
+
+    // Nút chọn chế độ xem. Màu xanh lá chỉ dành cho nút chính nên nút đang chọn có nền xanh nhạt.
+    public static void StyleTab(Button button, bool selected)
+    {
+        Style(button, false);
+        if (!selected) return;
+        button.BackColor = HighContrast ? SystemColors.Highlight : Selected;
+        button.ForeColor = HighContrast ? SystemColors.HighlightText : Blue;
+        button.FlatAppearance.BorderColor = Blue;
+        button.FlatAppearance.MouseOverBackColor = button.BackColor;
+    }
+
+    // Bọc ô nhập trong khung bo góc. Đưa khung trả về lên form thay cho ô nhập.
+    public static InputFrame Input(Control control)
+    {
+        control.Font = Face(11);
+        return new InputFrame(control);
     }
 
     // Phần tiêu đề dùng chung: bên trái là ngữ cảnh, bên phải là hai thao tác chính.
@@ -77,22 +104,35 @@ internal static class Theme
 
     public static TableLayoutPanel Page(Control header, Control tools, DataGridView grid, Label status)
     {
-        var page = Table(1, 4);
-        page.Padding = new Padding(24, 20, 24, 12);
+        var page = Table(1, 3);
+        page.Padding = new Padding(24, 20, 24, 8);
         page.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
-        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
         page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         page.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
-        tools.BackColor = Surface;
         tools.Padding = new Padding(14, 12, 14, 12);
         header.TabIndex = 1;
-        tools.TabIndex = 0;
-        grid.TabIndex = 2;
         page.Controls.Add(header, 0, 0);
-        page.Controls.Add(tools, 0, 1);
-        page.Controls.Add(grid, 0, 2);
-        page.Controls.Add(status, 0, 3);
+        page.Controls.Add(Card(tools, 64, grid), 0, 1);
+        page.Controls.Add(status, 0, 2);
         return page;
+    }
+
+    // Khung trắng bo góc: hàng trên là bộ lọc hoặc nút, bên dưới là bảng dữ liệu.
+    public static Control Card(Control tools, int toolsHeight, Control grid)
+    {
+        var card = new RoundPanel
+        {
+            Dock = DockStyle.Fill, BackColor = Surface, Margin = Padding.Empty, Padding = new Padding(4, 4, 4, 12)
+        };
+        var rows = Table(1, 2);
+        rows.RowStyles.Add(new RowStyle(SizeType.Absolute, toolsHeight));
+        rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        tools.TabIndex = 0;
+        grid.TabIndex = 1;
+        rows.Controls.Add(tools, 0, 0);
+        rows.Controls.Add(grid, 0, 1);
+        card.Controls.Add(rows);
+        return card;
     }
 
     public static DataGridView Grid(string title)
@@ -111,18 +151,18 @@ internal static class Theme
         };
         grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
         {
-            BackColor = HighContrast ? Surface : Color.FromArgb(230, 237, 244),
-            ForeColor = Ink, Font = Face(9.5f, true), Alignment = DataGridViewContentAlignment.MiddleLeft,
+            BackColor = HighContrast ? Surface : Color.FromArgb(243, 246, 249),
+            SelectionBackColor = HighContrast ? Surface : Color.FromArgb(243, 246, 249), // Không đổi màu theo ô đang chọn.
+            SelectionForeColor = Muted, ForeColor = Muted, Font = Face(9.5f, true), Alignment = DataGridViewContentAlignment.MiddleLeft,
             WrapMode = DataGridViewTriState.False, Padding = new Padding(8, 0, 6, 0)
         };
         grid.DefaultCellStyle = new DataGridViewCellStyle
         {
             BackColor = Surface, ForeColor = Ink,
-            SelectionBackColor = HighContrast ? SystemColors.Highlight : Color.FromArgb(208, 234, 244),
+            SelectionBackColor = Selected,
             SelectionForeColor = HighContrast ? SystemColors.HighlightText : Ink,
             Padding = new Padding(8, 0, 6, 0), FormatProvider = CultureInfo.GetCultureInfo("vi-VN")
         };
-        grid.AlternatingRowsDefaultCellStyle.BackColor = HighContrast ? Surface : Color.FromArgb(248, 250, 253);
         void ResizeRows()
         {
             grid.ColumnHeadersHeight = grid.LogicalToDeviceUnits(42);

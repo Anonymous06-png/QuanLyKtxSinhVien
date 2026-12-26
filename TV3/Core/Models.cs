@@ -19,6 +19,7 @@ public sealed record InvoiceRow(long Id, string MaPhong, string Ky, long TienPho
 }
 public sealed record PaymentRow(long Id, long HoaDonId, string MaPhong, string Ky,
     long SoTien, string NgayThu, string NguoiThu, string NguoiNop = "");
+public sealed record DebtRoom(string MaPhong, int SoHoaDon, long TongNo);
 public sealed record RevenueRow(string ThangThu, long SoHoaDon, decimal DoanhThu);
 
 // TV2 có thể viết adapter SQL Server triển khai interface này mà giữ nguyên BUS/GUI.

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Ktx.Accounts;
 using Ktx.Contracts;
 using Ktx.Home;
 using Ktx.Shared;
@@ -23,7 +24,15 @@ internal static class Program
         {
             Directory.CreateDirectory(folder);
             using var provider = ConfigureServices(Path.Combine(folder, "ktx-demo-v1.db"));
-            Application.Run(provider.GetRequiredService<MainForm>());
+            // Đăng nhập đúng thì mở cửa sổ chính. Bấm Đăng xuất thì quay lại vòng lặp, đóng cửa sổ thì thoát.
+            while (true)
+            {
+                using var login = provider.GetRequiredService<LoginForm>();
+                if (login.ShowDialog() != DialogResult.OK) return;
+                using var main = provider.GetRequiredService<MainForm>();
+                Application.Run(main);
+                if (!main.LoggedOut) return;
+            }
         }
         catch (NotSupportedException ex)
         {
@@ -48,6 +57,7 @@ internal static class Program
         services.AddSingleton<IRoomDal, RoomDal>();
         services.AddSingleton<IContractDal, ContractDal>();
         services.AddSingleton<IHomeDal, HomeDal>();
+        services.AddSingleton<IAccountDal, AccountDal>();
         // BillingDal nhận hàm mở kết nối thay vì DemoDb nên phải tạo bằng tay.
         services.AddSingleton(p => new BillingDal(p.GetRequiredService<DemoDb>().Open));
         services.AddSingleton<IBillingDal>(p => p.GetRequiredService<BillingDal>());
@@ -56,16 +66,20 @@ internal static class Program
         services.AddSingleton<RoomBus>();
         services.AddSingleton<ContractBus>();
         services.AddSingleton<HomeBus>();
+        services.AddSingleton<AccountBus>(); // Singleton nên LoginForm và MainForm thấy cùng một Current.
         services.AddSingleton<BillingBus>();
 
-        // MainForm nhận hàm này qua constructor và chạy khi cửa sổ đã hiện.
+        // LoginForm nhận hàm này qua constructor và chạy khi cửa sổ đã hiện.
         services.AddSingleton<Func<Task>>(p => async () =>
         {
             await p.GetRequiredService<DemoDb>().InitializeAsync(); // Tạo bảng nền TV1 trước
             await p.GetRequiredService<IContractDal>().InitializeAsync(); // Bổ sung bảng TraPhong của TV2
             await p.GetRequiredService<BillingDal>().InitializeAsync(); // Chỉ bổ sung bảng TV3
+            await p.GetRequiredService<AccountBus>().InitializeAsync(); // Bảng TaiKhoan và tài khoản dùng thử
         });
-        services.AddSingleton<MainForm>();
+        // Transient: mỗi lần đăng nhập lại cần cửa sổ mới, vì Form đã đóng thì không mở lại được.
+        services.AddTransient<LoginForm>();
+        services.AddTransient<MainForm>();
 
         // Thiếu đăng ký nào thì báo lỗi ngay khi mở app, không đợi tới lúc dùng.
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });

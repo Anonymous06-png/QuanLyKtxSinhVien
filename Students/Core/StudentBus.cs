@@ -25,13 +25,14 @@ public sealed class StudentBus(IStudentDal dal)
     {
         var id = (code ?? "").Trim().ToUpperInvariant();
         if (id.Length is < 1 or > 20 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))
-            throw new ArgumentException("Mã sinh viên cần 1–20 ký tự: chữ A–Z, chữ số, dấu - hoặc _.");
+            throw new ArgumentException("Mã sinh viên cần 1–20 ký tự: chữ A–Z, chữ số, dấu - hoặc _.")
+                { Data = { ["Field"] = "MaSV" } };
         name = StudentText.Clean(name);
         classroom = StudentText.Clean(classroom);
         if (name.Length is < 1 or > 100)
-            throw new ArgumentException("Họ tên cần từ 1 đến 100 ký tự.");
+            throw new ArgumentException("Họ tên cần từ 1 đến 100 ký tự.") { Data = { ["Field"] = "HoTen" } };
         if (classroom.Length > 30)
-            throw new ArgumentException("Tên lớp không quá 30 ký tự.");
+            throw new ArgumentException("Tên lớp không quá 30 ký tự.") { Data = { ["Field"] = "Lop" } };
 
         // Phòng không thuộc dữ liệu nhập. Chỉ TV2 thay đổi tình trạng lưu trú.
         var student = new Student(id, name, classroom);
@@ -45,7 +46,8 @@ public sealed class StudentBus(IStudentDal dal)
         // Kiểm tra trước để đưa thông báo rõ ràng; PK ở CSDL xử lý trường hợp
         // có thêm thao tác cùng mã sau lúc kiểm tra nhưng trước khi INSERT.
         if (await dal.ExistsAsync(id) || !await dal.InsertAsync(student))
-            throw new InvalidOperationException($"Mã sinh viên {id} đã tồn tại. Chưa thêm dữ liệu.");
+            throw new InvalidOperationException($"Mã sinh viên {id} đã tồn tại. Chưa thêm dữ liệu.")
+                { Data = { ["Field"] = "MaSV" } };
     }
 
 }

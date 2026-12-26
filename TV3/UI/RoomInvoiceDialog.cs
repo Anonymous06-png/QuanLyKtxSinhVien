@@ -14,7 +14,7 @@ internal sealed class RoomInvoiceDialog : BillingDialog
     private readonly NumericUpDown _electricity = Number(), _water = Number(), _rent = Number();
     private readonly NumericUpDown _electricityRate = Number(3500), _waterRate = Number(15000);
     private readonly Label _total = Tv3Theme.Label("",14,true);
-    private readonly Label _note = Tv3Theme.Label("",9);
+    private readonly Label _note = Tv3Theme.Label("",10,false,Tv3Theme.Muted);
     private readonly List<BillingRoom> _rooms;
     private readonly List<MeterRow> _meters;
     public string Room => _room.Text;
@@ -29,11 +29,11 @@ internal sealed class RoomInvoiceDialog : BillingDialog
         : base("Lập hóa đơn phòng, điện và nước")
     {
         _rooms = rooms; _meters = meters;
-        ClientSize = new Size(630,540);
-        Field("Phòng",_room); Field("Kỳ hạn",_period);
-        Field("Điện sử dụng (kWh)",_electricity); Field("Nước sử dụng (m³)",_water);
-        Field("Tiền phòng (đ)",_rent); Field("Đơn giá điện (đ/kWh)",_electricityRate);
-        Field("Đơn giá nước (đ/m³)",_waterRate); Field("TỔNG CỘNG",_total); Field("Ghi chú",_note);
+        Field("MaPhong","Phòng",_room); Field("Ky","Kỳ hạn",_period);
+        Field("SoDien","Điện sử dụng (kWh)",_electricity); Field("SoNuoc","Nước sử dụng (m³)",_water);
+        Field("TienPhong","Tiền phòng (đ)",_rent); Field("DonGiaDien","Đơn giá điện (đ/kWh)",_electricityRate);
+        Field("DonGiaNuoc","Đơn giá nước (đ/m³)",_waterRate); Info("Tổng cộng",_total); Info("",_note);
+        Finish();
         if (DateTime.TryParseExact(period,"yyyy-MM",CultureInfo.InvariantCulture,DateTimeStyles.None,out var date)
             && date >= _period.MinDate && date <= _period.MaxDate) _period.Value = date;
         foreach (var r in rooms) _room.Items.Add(r.MaPhong);
