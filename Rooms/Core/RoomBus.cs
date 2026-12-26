@@ -48,8 +48,8 @@ public sealed class RoomBus
 
     public async Task SaveRoomAsync(string maPhong, string maLoai, bool baoTri, bool editing)
     {
-        maPhong = Code(maPhong, "Mã phòng");
-        maLoai = Code(maLoai, "Mã loại phòng");
+        maPhong = Code(maPhong, "Mã phòng", "MaPhong");
+        maLoai = Code(maLoai, "Mã loại phòng", "MaLoai");
         if (!await _dal.WriteRoomAsync(maPhong, maLoai, baoTri, editing))
         {
             throw new InvalidOperationException(editing
@@ -62,15 +62,16 @@ public sealed class RoomBus
     {
         var validated = type with
         {
-            MaLoai = Code(type.MaLoai, "Mã loại phòng"),
+            MaLoai = Code(type.MaLoai, "Mã loại phòng", "MaLoai"),
             TenLoai = (type.TenLoai ?? "").Trim()
         };
         if (validated.TenLoai.Length is < 1 or > 80)
-            throw new ArgumentException("Tên loại phòng cần từ 1 đến 80 ký tự.");
+            throw new ArgumentException("Tên loại phòng cần từ 1 đến 80 ký tự.") { Data = { ["Field"] = "TenLoai" } };
         if (validated.SucChua <= 0)
-            throw new ArgumentException("Sức chứa phải lớn hơn 0.");
+            throw new ArgumentException("Sức chứa phải lớn hơn 0.") { Data = { ["Field"] = "SucChua" } };
         if (validated.GiaThue <= 0)
-            throw new ArgumentException("Giá thuê phải là số nguyên dương, tính bằng đồng.");
+            throw new ArgumentException("Giá thuê phải là số nguyên dương, tính bằng đồng.")
+                { Data = { ["Field"] = "GiaThue" } };
 
         if (!await _dal.WriteTypeAsync(validated, editing))
         {
@@ -80,12 +81,13 @@ public sealed class RoomBus
         }
     }
 
-    private static string Code(string input, string label)
+    private static string Code(string input, string label, string field)
     {
         var value = (input ?? "").Trim().ToUpperInvariant();
         if (value.Length is < 1 or > 20 ||
             value.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch != '-' && ch != '_'))
-            throw new ArgumentException($"{label} cần 1–20 ký tự: chữ A–Z, số, dấu gạch nối hoặc gạch dưới.");
+            throw new ArgumentException($"{label} cần 1–20 ký tự: chữ A–Z, số, dấu - hoặc _.")
+                { Data = { ["Field"] = field } };
         return value;
     }
 }

@@ -16,7 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="../Core/Ktx.Core.csproj" />
     <ProjectReference Include="../TV3/UI/Ktx.TV3.UI.csproj" />
-    <Compile Include="../Students/UI/**/*.cs;../Rooms/UI/**/*.cs;../Contracts/UI/**/*.cs;../Accounts/UI/**/*.cs;../Controls/**/*.cs" />
+    <Compile Include="../Students/UI/**/*.cs;../Rooms/UI/**/*.cs;../Contracts/UI/**/*.cs;../Accounts/UI/**/*.cs;../Home/UI/**/*.cs;../Controls/**/*.cs" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="[10.0.12]" />
   </ItemGroup>
 </Project>

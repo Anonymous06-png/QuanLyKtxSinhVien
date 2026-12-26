@@ -38,9 +38,9 @@ public sealed class AccountBus(IAccountDal dal)
         username = (username ?? "").Trim();
         password ??= "";
         if (username.Length == 0)
-            throw new ArgumentException("Hãy nhập tên đăng nhập.");
+            throw new ArgumentException("Hãy nhập tên đăng nhập.") { Data = { ["Field"] = "TenDangNhap" } };
         if (password.Length == 0)
-            throw new ArgumentException("Hãy nhập mật khẩu.");
+            throw new ArgumentException("Hãy nhập mật khẩu.") { Data = { ["Field"] = "MatKhau" } };
 
         // Băm mật khẩu vừa nhập với đúng muối đã lưu, rồi so sánh hai kết quả băm.
         var account = await dal.FindAsync(username);

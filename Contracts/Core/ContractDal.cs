@@ -60,17 +60,19 @@ public sealed class ContractDal(DemoDb db) : IContractDal
 
         cmd.CommandText = "SELECT COUNT(*) FROM SinhVien WHERE MaSV=$student;";
         if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) == 0)
-            throw new InvalidOperationException($"Không tìm thấy sinh viên {maSV}.");
+            throw new InvalidOperationException($"Không tìm thấy sinh viên {maSV}.") { Data = { ["Field"] = "MaSV" } };
 
         cmd.CommandText = "SELECT COUNT(*) FROM HopDong WHERE MaSV=$student AND ConHieuLuc=1;";
         if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0)
-            throw new InvalidOperationException($"Sinh viên {maSV} đang có hợp đồng hiệu lực.");
+            throw new InvalidOperationException($"Sinh viên {maSV} đang có hợp đồng hiệu lực.")
+                { Data = { ["Field"] = "MaSV" } };
 
         // Ngày dạng yyyy-MM-dd nên so sánh chuỗi cũng đúng thứ tự thời gian.
         cmd.Parameters.AddWithValue("$start", DateText(ngayBatDau));
         cmd.CommandText = "SELECT COUNT(*) FROM HopDong WHERE MaSV=$student AND NgayTraPhong>$start;";
         if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0)
-            throw new InvalidOperationException("Ngày bắt đầu không được trước ngày trả phòng lần trước của sinh viên.");
+            throw new InvalidOperationException("Không được trước ngày trả phòng lần trước của sinh viên.")
+                { Data = { ["Field"] = "NgayBatDau" } };
 
         cmd.CommandText = """
             SELECT p.BaoTri, l.SucChua,
@@ -81,11 +83,14 @@ public sealed class ContractDal(DemoDb db) : IContractDal
         using (var rows = await cmd.ExecuteReaderAsync())
         {
             if (!await rows.ReadAsync())
-                throw new InvalidOperationException($"Không tìm thấy phòng {maPhong}.");
+                throw new InvalidOperationException($"Không tìm thấy phòng {maPhong}.")
+                    { Data = { ["Field"] = "MaPhong" } };
             if (rows.GetInt32(0) == 1)
-                throw new InvalidOperationException($"Phòng {maPhong} đang bảo trì, không nhận sinh viên.");
+                throw new InvalidOperationException($"Phòng {maPhong} đang bảo trì, không nhận sinh viên.")
+                    { Data = { ["Field"] = "MaPhong" } };
             if (rows.GetInt32(2) >= rows.GetInt32(1))
-                throw new InvalidOperationException($"Phòng {maPhong} đã đủ người.");
+                throw new InvalidOperationException($"Phòng {maPhong} đã đủ người.")
+                    { Data = { ["Field"] = "MaPhong" } };
         }
 
         cmd.CommandText = """
@@ -117,7 +122,8 @@ public sealed class ContractDal(DemoDb db) : IContractDal
         // Đọc lại trong giao dịch vì dữ liệu trên màn hình có thể đã cũ.
         var ngayBatDau = await ReadActiveStartDateAsync(cmd);
         if (ngayBatDau is not null && ngayTra < ngayBatDau)
-            throw new InvalidOperationException("Ngày trả phòng không được trước ngày bắt đầu hợp đồng.");
+            throw new InvalidOperationException("Ngày trả phòng không được trước ngày bắt đầu hợp đồng.")
+                { Data = { ["Field"] = "NgayTraPhong" } };
 
         var info = await ReadCheckOutInfoAsync(cmd);
         if (info.CongNo > 0 && info.SoNguoiDangO == 1)

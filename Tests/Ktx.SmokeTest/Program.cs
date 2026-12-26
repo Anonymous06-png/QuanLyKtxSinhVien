@@ -219,6 +219,34 @@ internal static class Program
             await t.Accounts.LoginAsync(AccountBus.DemoUsername, AccountBus.DemoPassword);
         });
 
+        // Trang chủ
+        await RunAsync("Hợp đồng sắp hết hạn: chỉ lấy hợp đồng còn hiệu lực, quá hạn hoặc còn tối đa 30 ngày", async t =>
+        {
+            Equal(0, (await t.Contracts.EndingSoonAsync()).Count, "hợp đồng mẫu chưa rõ ngày thì không tính");
+            await t.Contracts.CheckInAsync("SV004", "B201", HomNay.AddDays(-40), HomNay.AddDays(30));
+            await t.Contracts.CheckInAsync("SV005", "B201", HomNay.AddDays(-40), HomNay.AddDays(31));
+            Equal("30 ngày", (await t.Contracts.EndingSoonAsync()).Single().ConLai, "chỉ có SV004, còn lại");
+            await t.ExecuteAsync($"UPDATE HopDong SET NgayKetThuc = '{HomNay.AddDays(-2):yyyy-MM-dd}' WHERE MaSV = 'SV005';");
+            var rows = await t.Contracts.EndingSoonAsync();
+            Equal("Quá 2 ngày", rows[0].ConLai, "quá hạn đứng đầu");
+            await t.Contracts.CheckOutAsync(await t.ActiveIdAsync("SV005"), HomNay, "Kỳ", "");
+            Equal(1, (await t.Contracts.EndingSoonAsync()).Count, "đã trả phòng thì không còn trong danh sách");
+        });
+        await RunAsync("Phòng còn nợ và doanh thu tháng này đổi đúng sau khi thu tiền", async t =>
+        {
+            Equal(0, (await t.Billing.DebtRoomsAsync()).Count, "chưa có hóa đơn");
+            Equal(0m, await t.Billing.RevenueThisMonthAsync(), "chưa có doanh thu");
+            await t.Billing.CreateRoomInvoiceAsync("A101", "2026-01", 10, 5, 1_200_000, 3_000, 10_000);
+            var debt = (await t.Billing.DebtRoomsAsync()).Single();
+            Equal("A101", debt.MaPhong, "phòng nợ");
+            Equal(1, debt.SoHoaDon, "số hóa đơn nợ");
+            var invoice = (await t.Billing.InvoicesAsync("", "", true)).Single();
+            Equal(invoice.TongTien, debt.TongNo, "tiền nợ");
+            await t.Billing.PayAsync(invoice.Id, "Quản lý A");
+            Equal(0, (await t.Billing.DebtRoomsAsync()).Count, "hết nợ");
+            Equal((decimal)invoice.TongTien, await t.Billing.RevenueThisMonthAsync(), "doanh thu tháng này");
+        });
+
         Console.WriteLine($"Kết quả: {_pass} PASS, {_fail} FAIL");
         return _fail == 0 ? 0 : 1;
     }

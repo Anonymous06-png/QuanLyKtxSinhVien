@@ -20,6 +20,10 @@ internal static class Tv3Theme
     public static readonly Color Error = HighContrast ? SystemColors.WindowText : Color.FromArgb(156, 40, 36);
     public static readonly Color Blue = HighContrast ? SystemColors.WindowText : Color.FromArgb(42, 80, 151);
     public static readonly Color Sky = HighContrast ? SystemColors.Window : Color.FromArgb(228, 237, 253);
+    // Màu trạng thái: xanh dương = bình thường, vàng = cần chú ý, đỏ = quá hạn hoặc lỗi, xám = đã xong.
+    public static readonly Color Selected = HighContrast ? SystemColors.Highlight : Color.FromArgb(213, 227, 239);
+    public static readonly Color Gray = HighContrast ? SystemColors.Window : Color.FromArgb(233, 238, 243);
+    public static readonly Color Rose = HighContrast ? SystemColors.Window : Color.FromArgb(252, 228, 226);
     public static readonly Color Amber = HighContrast ? SystemColors.WindowText : Color.FromArgb(129, 69, 8);
     public static readonly Color Cream = HighContrast ? SystemColors.Window : Color.FromArgb(255, 239, 212);
     public static Font Face(float size = 10, bool bold = false) =>
@@ -62,11 +66,22 @@ internal static class Tv3Theme
             primary ? Color.FromArgb(0, 70, 63) : Color.FromArgb(209, 228, 232);
     }
 
-    // Ô nhập dùng chung một cỡ chữ và một kiểu viền.
-    public static void Input(Control control)
+    // Nút chọn chế độ xem. Màu xanh lá chỉ dành cho nút chính nên nút đang chọn có nền xanh nhạt.
+    public static void StyleTab(Button button, bool selected)
+    {
+        Style(button, false);
+        if (!selected) return;
+        button.BackColor = HighContrast ? SystemColors.Highlight : Selected;
+        button.ForeColor = HighContrast ? SystemColors.HighlightText : Blue;
+        button.FlatAppearance.BorderColor = Blue;
+        button.FlatAppearance.MouseOverBackColor = button.BackColor;
+    }
+
+    // Bọc ô nhập trong khung bo góc. Đưa khung trả về lên form thay cho ô nhập.
+    public static InputFrame Input(Control control)
     {
         control.Font = Face(11);
-        if (control is TextBox box) box.BorderStyle = BorderStyle.FixedSingle;
+        return new InputFrame(control);
     }
 
     // Phần tiêu đề dùng chung: bên trái là ngữ cảnh, bên phải là hai thao tác chính.
@@ -101,7 +116,7 @@ internal static class Tv3Theme
     }
 
     // Khung trắng bo góc: hàng trên là bộ lọc hoặc nút, bên dưới là bảng dữ liệu.
-    public static Control Card(Control tools, int toolsHeight, DataGridView grid)
+    public static Control Card(Control tools, int toolsHeight, Control grid)
     {
         var card = new RoundPanel
         {
@@ -142,7 +157,7 @@ internal static class Tv3Theme
         grid.DefaultCellStyle = new DataGridViewCellStyle
         {
             BackColor = Surface, ForeColor = Ink,
-            SelectionBackColor = HighContrast ? SystemColors.Highlight : Color.FromArgb(213, 227, 239),
+            SelectionBackColor = Selected,
             SelectionForeColor = HighContrast ? SystemColors.HighlightText : Ink,
             Padding = new Padding(8, 0, 6, 0), FormatProvider = CultureInfo.GetCultureInfo("vi-VN")
         };

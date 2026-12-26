@@ -17,6 +17,7 @@ public sealed class RoomView : UserControl
         AccessibleName = "Lọc trạng thái phòng", DropDownStyle = ComboBoxStyle.DropDownList,
         Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 0, 12, 0)
     };
+    private readonly InputFrame _filterFrame;
     private readonly Label _status = Theme.Label("", 9.5f, false, Theme.Muted);
     private readonly DataGridView _grid = Theme.Grid("Danh sách phòng");
     private bool _typeMode, _busy;
@@ -29,25 +30,27 @@ public sealed class RoomView : UserControl
         _filter.Items.AddRange(new object[] { "Tất cả phòng", "Còn chỗ", "Đã đầy", "Bảo trì" });
         _filter.SelectedIndex = 0;
         var tools = Theme.Table(6, 1);
+        tools.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 94));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 129));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 87));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 157));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 89));
-        Theme.Input(_filter);
+        _filterFrame = Theme.Input(_filter);
         _types.Margin = new Padding(8, 0, 0, 0);
         _rooms.TabIndex = 0;
         _types.TabIndex = 1;
-        _filter.TabIndex = 2;
+        _filterFrame.TabIndex = 2;
         _reload.TabIndex = 3;
         tools.Controls.Add(_rooms, 0, 0);
         tools.Controls.Add(_types, 1, 0);
         tools.Controls.Add(_filterLabel, 3, 0);
-        tools.Controls.Add(_filter, 4, 0);
+        tools.Controls.Add(_filterFrame, 4, 0);
         tools.Controls.Add(_reload, 5, 0);
         Controls.Add(Theme.Page(Theme.Heading("Phòng và loại phòng", _edit, _add), tools, _grid, _status));
         SetColumns();
+        EmptyText.Attach(_grid, "Không có dữ liệu phù hợp.");
         StatusPill.Attach(_grid, nameof(RoomRow.TenTrangThai));
 
         _rooms.Click += async (_, _) => await SwitchModeAsync(false);
@@ -86,9 +89,9 @@ public sealed class RoomView : UserControl
         _grid.Columns.Clear();
         _grid.AccessibleName = _typeMode ? "Danh sách loại phòng" : "Danh sách phòng";
         _add.Text = _typeMode ? "+ Thêm loại phòng" : "+ Thêm phòng";
-        _filterLabel.Visible = _filter.Visible = !_typeMode;
-        Theme.Style(_rooms, !_typeMode);
-        Theme.Style(_types, _typeMode);
+        _filterLabel.Visible = _filterFrame.Visible = !_typeMode;
+        Theme.StyleTab(_rooms, !_typeMode);
+        Theme.StyleTab(_types, _typeMode);
         var center = DataGridViewContentAlignment.MiddleCenter;
         var right = DataGridViewContentAlignment.MiddleRight;
         if (_typeMode)
@@ -118,9 +121,9 @@ public sealed class RoomView : UserControl
         if (_grid.Rows[e.RowIndex].DataBoundItem is not RoomRow row) return;
         var (text, background) = row.TrangThai switch
         {
-            RoomFilter.Available => (Theme.Teal, Theme.Tint),
+            RoomFilter.Available => (Theme.Blue, Theme.Sky),
             RoomFilter.Maintenance => (Theme.Amber, Theme.Cream),
-            _ => (Theme.Blue, Theme.Sky)
+            _ => (Theme.Muted, Theme.Gray)
         };
         e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = text;
         e.CellStyle.BackColor = e.CellStyle.SelectionBackColor = background;

@@ -14,11 +14,13 @@ public sealed class BillingView : UserControl
     private readonly DataGridView _invoices = Tv3Theme.Grid("Hóa đơn");
     private readonly DataGridView _payments = Tv3Theme.Grid("Danh sách hóa đơn đã thanh toán");
     private readonly DataGridView _revenue = Tv3Theme.Grid("Doanh thu thực thu");
-    // Ba tab: mỗi tab là một nút trong _tabButtons và một khung cùng số thứ tự trong _tabPages.
-    private readonly Panel _tabs = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
+    // Ba tab: mỗi tab có một nút, một nhóm thao tác và một bảng, cùng số thứ tự trong ba danh sách.
     private readonly FlowLayoutPanel _tabRow = new() { Dock = DockStyle.Fill, Margin = Padding.Empty, WrapContents = false };
+    private readonly Panel _actionArea = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
+    private readonly Panel _gridArea = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
     private readonly List<Button> _tabButtons = [];
-    private readonly List<Control> _tabPages = [];
+    private readonly List<Control> _tabActions = [];
+    private readonly List<DataGridView> _tabGrids = [];
     private int _tab;
     private readonly List<Button> _buttons = [];
     private List<BillingRoom> _rooms = [];
@@ -34,33 +36,54 @@ public sealed class BillingView : UserControl
         _bus = bus;
         Dock = DockStyle.Fill;
         Font = Tv3Theme.Face(); BackColor = Tv3Theme.Canvas;
-        var root = Tv3Theme.Table(1, 6);
+        // Bố cục giống các trang khác: tiêu đề và nút, rồi khung trắng gồm bộ lọc và bảng.
+        var root = Tv3Theme.Table(1, 4);
         root.Padding = new Padding(24, 20, 24, 8);
-        foreach (int height in new[] { 48, 48, 36, 46 }) root.RowStyles.Add(new RowStyle(SizeType.Absolute,height));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute,43));
-        root.Controls.Add(Tv3Theme.Label("Hóa đơn và thanh toán",18,true),0,0);
-        var filter = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, WrapContents = false };
-        filter.Controls.Add(new Label { Text = "Phòng", AutoSize = true, Padding = new Padding(0,8,6,0) });
-        Tv3Theme.Input(_room); Tv3Theme.Input(_period);
-        _room.Margin = _period.Margin = new Padding(0,4,10,0); _debt.Margin = new Padding(0,8,10,0);
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,60)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,52));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute,43));
+        var heading = Tv3Theme.Table(2, 1);
+        heading.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        heading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); heading.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,560));
+        heading.Controls.Add(Tv3Theme.Label("Hóa đơn và thanh toán",18,true),0,0); heading.Controls.Add(_actionArea,1,0);
+        heading.Padding = new Padding(0,0,0,17);
+        var tabs = Tv3Theme.Table(2, 1);
+        tabs.RowStyles.Add(new RowStyle(SizeType.Absolute,40));
+        tabs.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,570)); tabs.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        _summary.TextAlign = ContentAlignment.MiddleRight;
+        tabs.Controls.Add(_tabRow,0,0); tabs.Controls.Add(_summary,1,0);
+
         _room.AccessibleName = "Lọc phòng"; _period.AccessibleName = "Lọc kỳ hạn hóa đơn yyyy-MM";
-        filter.Controls.Add(_room); filter.Controls.Add(_period); filter.Controls.Add(_debt);
-        filter.Controls.Add(Action("Tải / Lọc", () => RunAsync(RefreshAsync), false));
-        root.Controls.Add(filter,0,1); root.Controls.Add(_summary,0,2);
+        var filter = Tv3Theme.Table(6, 1);
+        filter.Padding = new Padding(14,12,14,12);
+        filter.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        foreach (int width in new[] { 60, 114, 72, 100, 194 }) filter.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,width));
+        filter.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var periodLabel = Tv3Theme.Label("Kỳ hạn",10,true); periodLabel.Padding = new Padding(12,0,0,0);
+        _debt.Anchor = AnchorStyles.Left; _debt.Margin = new Padding(16,0,0,0);
+        var reload = Action("Tải / Lọc", () => RunAsync(RefreshAsync), false);
+        reload.Anchor = AnchorStyles.Right; reload.Margin = Padding.Empty;
+        _room.Margin = _period.Margin = Padding.Empty;
+        filter.Controls.Add(Tv3Theme.Label("Phòng",10,true),0,0); filter.Controls.Add(Tv3Theme.Input(_room),1,0);
+        filter.Controls.Add(periodLabel,2,0); filter.Controls.Add(Tv3Theme.Input(_period),3,0);
+        filter.Controls.Add(_debt,4,0); filter.Controls.Add(reload,5,0);
+        _gridArea.TabIndex = 1;
         AddTab("1. Hóa đơn phòng", _invoices,
-            Action("+ Lập hóa đơn", InvoiceAsync), Action("Xem / Lưu hóa đơn", ShowInvoiceAsync, false),
-            Action("Thanh toán hóa đơn", PayAsync, false));
+            Action("Thanh toán hóa đơn", PayAsync, false), Action("Xem / Lưu hóa đơn", ShowInvoiceAsync, false),
+            Action("+ Lập hóa đơn", InvoiceAsync));
         AddTab("2. Lịch sử thu tiền", _payments, Action("Xem hóa đơn đã trả", ShowPaidInvoiceAsync, false));
         AddTab("3. Doanh thu", _revenue);
-        root.Controls.Add(_tabRow,0,3); root.Controls.Add(_tabs,0,4); root.Controls.Add(_status,0,5); Controls.Add(root);
+        root.Controls.Add(heading,0,0); root.Controls.Add(tabs,0,1);
+        root.Controls.Add(Tv3Theme.Card(filter,64,_gridArea),0,2); root.Controls.Add(_status,0,3); Controls.Add(root);
         SelectTab(0);
         Col(_invoices,"Id","Mã HĐ",70); Col(_invoices,"MaPhong","Phòng",70); Col(_invoices,"Ky","Kỳ hạn",85);
         foreach (var c in new[] { ("TienPhong","Tiền phòng"),("TienDien","Tiền điện"),("TienNuoc","Tiền nước"),
-            ("TongTien","Tổng cộng (đ)") }) Col(_invoices,c.Item1,c.Item2,115,true);
+            ("TongTien","Tổng cộng (đ)") }) Col(_invoices,c.Item1,c.Item2,110,true);
         Tv3Theme.Column(_invoices,"TrangThai","Trạng thái",155,DataGridViewContentAlignment.MiddleCenter,bold:true);
         _invoices.CellFormatting += FormatStatus;
         StatusPill.Attach(_invoices,"TrangThai");
+        EmptyText.Attach(_invoices,"Không có hóa đơn phù hợp với bộ lọc.");
+        EmptyText.Attach(_payments,"Chưa có hóa đơn nào được thanh toán.");
+        EmptyText.Attach(_revenue,"Chưa có doanh thu.");
         Col(_payments,"HoaDonId","Mã HĐ",65);
         Col(_payments,"MaPhong","Phòng",70); Col(_payments,"Ky","Kỳ hạn",85);
         Col(_payments,"SoTien","Đã thanh toán (đ)",145,true);
@@ -80,17 +103,18 @@ public sealed class BillingView : UserControl
     private Button Action(string caption, Func<Task> action, bool primary = true)
     {
         var b = Tv3Theme.Button(caption,primary);
-        b.Dock = DockStyle.None; b.AutoSize = true; b.MinimumSize = new Size(0,36); b.Padding = new Padding(10,0,10,0); b.Margin = new Padding(0,0,8,0);
+        b.Dock = DockStyle.None; b.AutoSize = true; b.MinimumSize = new Size(0,40);
+        b.Padding = new Padding(4,0,4,0); b.Margin = new Padding(0,0,8,0);
         b.Click += async (_, _) => await action(); _buttons.Add(b); return b;
     }
-    // Hiện khung của tab được chọn, ẩn các khung khác và tô đậm nút tương ứng.
+    // Hiện bảng và nút thao tác của tab được chọn, ẩn các tab khác.
     private void SelectTab(int index)
     {
         _tab = index;
-        for (int i = 0; i < _tabPages.Count; i++)
+        for (int i = 0; i < _tabGrids.Count; i++)
         {
-            _tabPages[i].Visible = i == index;
-            Tv3Theme.Style(_tabButtons[i], i == index);
+            _tabGrids[i].Visible = _tabActions[i].Visible = i == index;
+            Tv3Theme.StyleTab(_tabButtons[i], i == index);
         }
     }
     private async Task OpenTabAsync(int index)
@@ -105,25 +129,31 @@ public sealed class BillingView : UserControl
     {
         if (Tv3Theme.HighContrast || e.RowIndex < 0 || e.CellStyle is null || _invoices.Columns[e.ColumnIndex].Name != "TrangThai" ||
             _invoices.Rows[e.RowIndex].DataBoundItem is not InvoiceRow row) return;
-        e.CellStyle.ForeColor = row.DaThanhToan ? Tv3Theme.Teal : Tv3Theme.Amber;
-        e.CellStyle.BackColor = row.DaThanhToan ? Tv3Theme.Tint : Tv3Theme.Cream;
+        e.CellStyle.ForeColor = row.DaThanhToan ? Tv3Theme.Blue : Tv3Theme.Amber;
+        e.CellStyle.BackColor = row.DaThanhToan ? Tv3Theme.Sky : Tv3Theme.Cream;
     }
     private void AddTab(string name, DataGridView grid, params Button[] buttons)
     {
-        int index = _tabPages.Count;
+        int index = _tabGrids.Count;
         var tab = Tv3Theme.Button(name);
-        tab.Dock = DockStyle.None; tab.AutoSize = true; tab.MinimumSize = new Size(0,36);
-        tab.Padding = new Padding(10,0,10,0); tab.Margin = new Padding(0,0,8,0);
+        tab.Dock = DockStyle.None; tab.AutoSize = true; tab.MinimumSize = new Size(0,40);
+        tab.Padding = new Padding(4,0,4,0); tab.Margin = new Padding(0,0,8,0);
         tab.Click += async (_, _) => await OpenTabAsync(index);
-        _tabButtons.Add(tab); _tabRow.Controls.Add(tab);
-        var tools = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, AutoScroll = true };
-        tools.Padding = new Padding(10,10,10,0);
-        tools.Controls.AddRange(buttons);
-        var page = Tv3Theme.Card(tools, buttons.Length > 0 ? 58 : 8, grid);
-        _tabPages.Add(page); _tabs.Controls.Add(page);
+        _tabRow.Controls.Add(tab);
+        // Xếp từ phải sang trái để nút chính nằm sát mép phải như các trang khác.
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty,
+            FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
+        for (int i = buttons.Length - 1; i >= 0; i--)
+        {
+            buttons[i].Margin = new Padding(i == 0 ? 0 : 8,0,0,0); buttons[i].TabIndex = i;
+            actions.Controls.Add(buttons[i]);
+        }
+        _actionArea.Controls.Add(actions); _gridArea.Controls.Add(grid);
+        _tabButtons.Add(tab); _tabActions.Add(actions); _tabGrids.Add(grid);
     }
     private static void Col(DataGridView grid,string property,string caption,int width,bool money = false)
-        => Tv3Theme.Column(grid,property,caption,width,money:money);
+        => Tv3Theme.Column(grid,property,caption,width,
+            money ? DataGridViewContentAlignment.MiddleRight : DataGridViewContentAlignment.MiddleLeft,money:money);
     private async Task RunAsync(Func<Task> work)
     {
         if (_busy || IsDisposed) return;

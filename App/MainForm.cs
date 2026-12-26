@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Ktx.Accounts;
 using Ktx.Contracts;
-using Ktx.Controls;
 using Ktx.Home;
 using Ktx.Students;
 using Ktx.Rooms;
@@ -25,11 +24,6 @@ internal sealed class MainForm : Form
         new("Trang chủ", Symbol.Home), new("Sinh viên", Symbol.Student), new("Phòng ở", Symbol.Room),
         new("Hợp đồng", Symbol.Contract), new("Hóa đơn", Symbol.Invoice)
     ];
-    private readonly HomeBus _homeBus;
-    private readonly Label _studentCount = Theme.Label("–", 34, true, Theme.Teal);
-    private readonly Label _roomCount = Theme.Label("–", 34, true, Theme.Blue);
-    private readonly Label _homeNote = Theme.Label(HomeNote, 9.5f, false, Theme.Muted);
-    private const string HomeNote = "Dữ liệu mẫu lưu trên máy. Số chỗ được tính từ hợp đồng còn hiệu lực.";
     private readonly Control[] _pages;
 
     // Program.cs đọc sau khi cửa sổ đóng: true thì mở lại màn hình đăng nhập.
@@ -39,7 +33,6 @@ internal sealed class MainForm : Form
         RoomBus roomBus, ContractBus contractBus, BillingBus billingBus, HomeBus homeBus)
     {
         _accountBus = accountBus;
-        _homeBus = homeBus;
         SuspendLayout();
         Text = Title;
         Icon = Theme.AppIcon;
@@ -79,8 +72,9 @@ internal sealed class MainForm : Form
         Controls.Add(_layout);
 
         // Tạo các trang một lần, giữ bộ lọc khi chuyển qua lại.
-        _pages = [Home(), new StudentView(studentBus), new RoomView(roomBus),
-            new ContractView(contractBus, studentBus, roomBus), new BillingView(billingBus)];
+        _pages = [new HomeView(homeBus, contractBus, billingBus, ShowPage), new StudentView(studentBus),
+            new RoomView(roomBus), new ContractView(contractBus, studentBus, roomBus),
+            new BillingView(billingBus)];
         foreach (var page in _pages)
         {
             page.Dock = DockStyle.Fill;
@@ -187,115 +181,6 @@ internal sealed class MainForm : Form
         _content.ResumeLayout(true);
         _pages[index].SelectNextControl(null, true, true, true, true);
     }
-
-    private Control Home()
-    {
-        var home = Theme.Table(1, 3);
-        home.Padding = new Padding(24, 20, 24, 8);
-        home.RowStyles.Add(new RowStyle(SizeType.Absolute, 168));
-        home.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        home.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
-
-        // Dải chào: chữ bên trái, hình ký túc xá bên phải.
-        var frame = new RoundPanel
-        {
-            Dock = DockStyle.Fill, BackColor = Theme.Navy, TabIndex = 1,
-            Margin = new Padding(0, 0, 0, 16), Padding = new Padding(0, 0, 24, 0)
-        };
-        var banner = Theme.Table(2, 1);
-        banner.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        banner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        banner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
-        var light = Theme.HighContrast ? Theme.Ink : Color.White;
-        var welcome = Theme.Table(1, 2);
-        welcome.Padding = new Padding(28, 28, 0, 28);
-        welcome.RowStyles.Add(new RowStyle(SizeType.Percent, 55));
-        welcome.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
-        welcome.Controls.Add(Theme.Label($"Xin chào, {_accountBus.Current?.HoTen}", 20, true, light), 0, 0);
-        welcome.Controls.Add(Theme.Label("Tình hình ký túc xá hôm nay, " + DateTime.Today.ToString("dd/MM/yyyy"), 11, false,
-            Theme.HighContrast ? Theme.Ink : Color.FromArgb(190, 208, 224)), 0, 1);
-        banner.Controls.Add(welcome, 0, 0);
-        banner.Controls.Add(new DormPicture { Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) }, 1, 0);
-        frame.Controls.Add(banner);
-        home.Controls.Add(frame, 0, 0);
-
-        var cards = Theme.Table(2, 1);
-        cards.TabIndex = 0;
-        cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        cards.Controls.Add(Card(1, "Sinh viên", _studentCount, "sinh viên đang ở",
-            "Tra cứu theo mã, họ tên và xem phòng đang ở. Thêm hoặc sửa hồ sơ sinh viên.",
-            "Mở danh sách sinh viên"), 0, 0);
-        cards.Controls.Add(Card(2, "Phòng và loại phòng", _roomCount, "phòng còn chỗ",
-            "Xem phòng còn chỗ, đã đầy hoặc bảo trì. Cập nhật giá thuê và sức chứa.",
-            "Mở danh sách phòng"), 1, 0);
-        home.Controls.Add(cards, 0, 1);
-        home.Controls.Add(_homeNote, 0, 2);
-        // Trang chỉ hiện sau khi khởi tạo CSDL xong; mỗi lần mở lại thì đếm lại.
-        home.VisibleChanged += async (_, _) => { if (home.Visible) await LoadStatsAsync(); };
-        return home;
-    }
-
-    private async Task LoadStatsAsync()
-    {
-        try
-        {
-            var stats = await _homeBus.GetStatsAsync();
-            if (IsDisposed) return;
-            _studentCount.Text = stats.SinhVienDangO.ToString();
-            _roomCount.Text = stats.PhongConCho.ToString();
-            _homeNote.Text = HomeNote;
-        }
-        catch (Exception)
-        {
-            if (IsDisposed) return;
-            _studentCount.Text = _roomCount.Text = "–";
-            _homeNote.Text = "Không đọc được số liệu. Mở lại Trang chủ để thử lại.";
-        }
-    }
-
-    // Mỗi thẻ: tiêu đề có biểu tượng, số liệu lớn, mô tả và nút mở trang.
-    private Control Card(int page, string title, Label number, string caption, string details, string action)
-    {
-        var card = new RoundPanel
-        {
-            Dock = DockStyle.Fill, BackColor = Theme.Surface, TabIndex = page - 1, Padding = new Padding(24, 18, 24, 22),
-            Margin = page == 1 ? new Padding(0, 0, 8, 0) : new Padding(8, 0, 0, 0)
-        };
-        var rows = Theme.Table(1, 5);
-        rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
-        rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
-        rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-
-        var heading = Theme.Table(2, 1);
-        heading.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        heading.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 38));
-        heading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var symbol = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        symbol.Paint += (_, e) =>
-        {
-            int size = symbol.LogicalToDeviceUnits(26);
-            Symbols.Draw(e.Graphics, page == 1 ? Symbol.Student : Symbol.Room, number.ForeColor,
-                new Rectangle(0, (symbol.Height - size) / 2, size, size));
-        };
-        heading.Controls.Add(symbol, 0, 0);
-        heading.Controls.Add(Theme.Label(title, 13, true), 1, 0);
-        rows.Controls.Add(heading, 0, 0);
-        rows.Controls.Add(number, 0, 1);
-        rows.Controls.Add(Theme.Label(caption, 11, true), 0, 2);
-        var copy = Theme.Label(details, 10, false, Theme.Muted);
-        copy.TextAlign = ContentAlignment.TopLeft;
-        copy.Padding = new Padding(0, 6, 0, 0);
-        rows.Controls.Add(copy, 0, 3);
-        var button = Theme.Button(action, true);
-        button.Click += (_, _) => ShowPage(page);
-        rows.Controls.Add(button, 0, 4);
-        card.Controls.Add(rows);
-        return card;
-    }
-
     protected override void Dispose(bool disposing)
     {
         if (disposing) _tips.Dispose();

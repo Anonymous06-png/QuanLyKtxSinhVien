@@ -42,19 +42,18 @@ internal sealed class ContractView : UserControl
         _filter.Items.AddRange(new object[] { "Tất cả", "Đang ở", "Đã kết thúc" });
         _filter.SelectedIndex = 0;
         var tools = Theme.Table(5, 1);
+        tools.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 89));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+        tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 156));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 82));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
-        Theme.Input(_search);
-        Theme.Input(_filter);
         _find.TabIndex = 2;
         _reset.TabIndex = 3;
         _reset.Margin = new Padding(8, 0, 0, 0);
         tools.Controls.Add(Theme.Label("Tìm kiếm", 10, true), 0, 0);
-        tools.Controls.Add(_search, 1, 0);
-        tools.Controls.Add(_filter, 2, 0);
+        tools.Controls.Add(Theme.Input(_search), 1, 0);
+        tools.Controls.Add(Theme.Input(_filter), 2, 0);
         tools.Controls.Add(_find, 3, 0);
         tools.Controls.Add(_reset, 4, 0);
 
@@ -67,6 +66,7 @@ internal sealed class ContractView : UserControl
         Theme.Column(_grid, nameof(Contract.NgayKetThuc), "Ngày hết hạn", 104);
         Theme.Column(_grid, nameof(Contract.NgayTraPhong), "Ngày trả", 92);
         Theme.Column(_grid, nameof(Contract.TrangThai), "Trạng thái", 104, center, bold: true);
+        EmptyText.Attach(_grid, "Không có hợp đồng phù hợp. Chọn Tất cả để xem toàn bộ.");
         StatusPill.Attach(_grid, nameof(Contract.TrangThai));
         Controls.Add(Theme.Page(Heading(), tools, _grid, _status));
 
@@ -128,8 +128,8 @@ internal sealed class ContractView : UserControl
                 e.FormattingApplied = true;
                 break;
             case nameof(Contract.TrangThai) when !Theme.HighContrast:
-                e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = row.ConHieuLuc ? Theme.Teal : Theme.Muted;
-                e.CellStyle.BackColor = e.CellStyle.SelectionBackColor = row.ConHieuLuc ? Theme.Tint : Color.FromArgb(233, 238, 243);
+                e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = row.ConHieuLuc ? Theme.Blue : Theme.Muted;
+                e.CellStyle.BackColor = e.CellStyle.SelectionBackColor = row.ConHieuLuc ? Theme.Sky : Theme.Gray;
                 break;
         }
     }

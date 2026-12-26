@@ -21,10 +21,11 @@ internal sealed class InvoiceDocumentDialog : Form
         layout.Controls.Add(Tv3Theme.Label("HÓA ĐƠN TIỀN PHÒNG, ĐIỆN VÀ NƯỚC",16,true),0,0);
         layout.Controls.Add(Tv3Theme.Label($"Mã hóa đơn: {invoice.Id}    Phòng: {invoice.MaPhong}    Kỳ hạn: {invoice.Ky}\n{invoice.TrangThai}"),0,1);
         var grid = Tv3Theme.Grid("Chi tiết một hóa đơn");
+        var right = DataGridViewContentAlignment.MiddleRight;
         Tv3Theme.Column(grid,"KhoanThu","Khoản thu",160);
-        Tv3Theme.Column(grid,"SoLuong","Số lượng",110);
-        Tv3Theme.Column(grid,"DonGia","Đơn giá (đ)",130,money:true);
-        Tv3Theme.Column(grid,"ThanhTien","Thành tiền (đ)",155,money:true);
+        Tv3Theme.Column(grid,"SoLuong","Số lượng",110,right);
+        Tv3Theme.Column(grid,"DonGia","Đơn giá (đ)",130,right,money:true);
+        Tv3Theme.Column(grid,"ThanhTien","Thành tiền (đ)",155,right,money:true);
         grid.DataSource = new[]
         {
             new { KhoanThu = "Tiền phòng", SoLuong = "1 tháng", DonGia = invoice.TienPhong, ThanhTien = invoice.TienPhong },
