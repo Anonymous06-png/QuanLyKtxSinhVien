@@ -4,7 +4,7 @@ Project cuối kỳ môn Lập trình nâng cao: C# WinForms, .NET 10, SQLite, m
 
 ## Chạy ngay, không cần Visual Studio
 
-1. Vào mục [Releases](../../releases), tải `KTX_ChayNgay.zip`.
+1. Tải [KTX_ChayNgay.zip](https://github.com/Anonymous06-png/QuanLyKtxSinhVien/raw/ban-chay-ngay/KTX_ChayNgay.zip) (44 MB, để ở nhánh `ban-chay-ngay`).
 2. Chuột phải file zip, chọn **Extract All**.
 3. Mở `Ktx.Desktop.exe`. Nếu Windows hiện "Windows protected your PC" thì chọn **More info**, rồi **Run anyway** (app tự build nên không có chữ ký).
 
