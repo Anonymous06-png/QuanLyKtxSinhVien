@@ -82,7 +82,7 @@ Thử thêm phím tắt: bấm **Alt+4** rồi bấm ngay **Alt+5**, app phải 
 | `Home` | Trang chủ (TV2): 4 số liệu, hợp đồng sắp hết hạn, phòng còn nợ. Số liệu lấy từ `HomeBus`, `ContractBus`, `BillingBus` |
 | `Controls` | Nút, khung ô nhập (`InputFrame`), khung bo góc, nhãn trạng thái và câu báo bảng trống, dùng chung cho mọi trang |
 | `App/EntryDialog.cs` | Khung chung của hộp thoại nhập liệu. Bus ghi tên ô vào `ex.Data["Field"]`, hộp thoại báo lỗi ngay dưới ô đó |
-| `TV3` | Hóa đơn, thanh toán, doanh thu (TV3) |
+| `TV3` | Hóa đơn, thanh toán, doanh thu, in hóa đơn (TV3) |
 | `Shared` | Tạo database và dữ liệu mẫu |
 | `Tests` | Kiểm thử tự động |
 

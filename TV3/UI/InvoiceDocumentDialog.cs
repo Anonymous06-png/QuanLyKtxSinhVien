@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace Ktx.TV3;
@@ -11,7 +10,7 @@ internal sealed class InvoiceDocumentDialog : Form
         Text = $"Hóa đơn #{invoice.Id} — {invoice.MaPhong} — {invoice.Ky}";
         Font = Tv3Theme.Face(); BackColor = Tv3Theme.Surface; ForeColor = Tv3Theme.Ink;
         AutoScaleMode = AutoScaleMode.Dpi; StartPosition = FormStartPosition.CenterParent;
-        Size = new Size(780,560); MinimumSize = new Size(650,480);
+        Size = new Size(780,560); MinimumSize = new Size(780,480);
         var layout = Tv3Theme.Table(1,5); layout.Padding = new Padding(24);
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute,52));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute,65));
@@ -36,9 +35,11 @@ internal sealed class InvoiceDocumentDialog : Form
         layout.Controls.Add(Tv3Theme.Label($"TỔNG CỘNG: {invoice.TongTien:N0} đồng",18,true),0,3);
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
         var close = Tv3Theme.Button("Đóng"); close.DialogResult = DialogResult.Cancel;
-        var save = Tv3Theme.Button("Lưu hóa đơn (.txt)",true);
-        foreach (var b in new[] { close,save })
-        { b.Dock = DockStyle.None; b.Size = new Size(170,38); b.Margin = new Padding(12,2,0,2); }
+        var print = Tv3Theme.Button("In hóa đơn",true);
+        var preview = Tv3Theme.Button("Xem trước khi in");
+        var save = Tv3Theme.Button("Lưu hóa đơn (.txt)");
+        foreach (var b in new[] { close,print,preview,save })
+        { b.Dock = DockStyle.None; b.Size = new Size(164,38); b.Margin = new Padding(12,2,0,2); }
         save.Click += (_, _) =>
         {
             using var picker = new SaveFileDialog
@@ -50,19 +51,51 @@ internal sealed class InvoiceDocumentDialog : Form
             try { File.WriteAllText(picker.FileName,BuildText(invoice),new UTF8Encoding(true)); }
             catch (Exception ex) { MessageBox.Show(this,"Không lưu được hóa đơn.\n" + ex.Message,"Lưu hóa đơn"); }
         };
-        actions.Controls.Add(close); actions.Controls.Add(save); layout.Controls.Add(actions,0,4);
+        print.Click += (_, _) => Print(invoice);
+        preview.Click += (_, _) => Preview(invoice);
+        actions.Controls.AddRange([close,print,preview,save]); layout.Controls.Add(actions,0,4);
         Controls.Add(layout); CancelButton = close;
     }
 
+    // Người dùng chọn máy in trong PrintDialog rồi mới in.
+    private void Print(InvoiceRow invoice)
+    {
+        try
+        {
+            using var document = InvoicePrinter.Create(invoice);
+            using var picker = new PrintDialog { Document = document, UseEXDialog = true };
+            if (picker.ShowDialog(this) == DialogResult.OK) document.Print();
+        }
+        catch (Exception ex) { ShowPrintError(ex); }
+    }
+
+    // Vẽ cùng một tờ hóa đơn lên màn hình, chưa in.
+    private void Preview(InvoiceRow invoice)
+    {
+        try
+        {
+            using var document = InvoicePrinter.Create(invoice);
+            using var viewer = new PrintPreviewDialog
+            {
+                Document = document, Text = "Xem trước hóa đơn", Size = new Size(800,700),
+                StartPosition = FormStartPosition.CenterParent, UseAntiAlias = true, ShowIcon = false
+            };
+            viewer.ShowDialog(this);
+        }
+        catch (Exception ex) { ShowPrintError(ex); }
+    }
+
+    private void ShowPrintError(Exception ex) => MessageBox.Show(this,
+        "Không in được hóa đơn. Kiểm tra máy in rồi thử lại.\n" + ex.Message,"In hóa đơn",
+        MessageBoxButtons.OK,MessageBoxIcon.Warning);
+
     private static string BuildText(InvoiceRow h)
     {
-        var vi = CultureInfo.GetCultureInfo("vi-VN");
-        string Money(long amount) => amount.ToString("N0",vi) + " đ";
         return $"HÓA ĐƠN TIỀN PHÒNG, ĐIỆN VÀ NƯỚC\n" +
             $"Mã hóa đơn: {h.Id}\nPhòng: {h.MaPhong}\nKỳ hạn: {h.Ky}\nTrạng thái: {h.TrangThai}\n\n" +
-            $"Tiền phòng: {Money(h.TienPhong)}\n" +
-            $"Tiền điện: {h.SoDien} kWh x {Money(h.DonGiaDien)} = {Money(h.TienDien)}\n" +
-            $"Tiền nước: {h.SoNuoc} m³ x {Money(h.DonGiaNuoc)} = {Money(h.TienNuoc)}\n\n" +
-            $"TỔNG CỘNG: {Money(h.TongTien)}\n";
+            $"Tiền phòng: {InvoicePrinter.Money(h.TienPhong)}\n" +
+            $"Tiền điện: {h.SoDien} kWh x {InvoicePrinter.Money(h.DonGiaDien)} = {InvoicePrinter.Money(h.TienDien)}\n" +
+            $"Tiền nước: {h.SoNuoc} m³ x {InvoicePrinter.Money(h.DonGiaNuoc)} = {InvoicePrinter.Money(h.TienNuoc)}\n\n" +
+            $"TỔNG CỘNG: {InvoicePrinter.Money(h.TongTien)}\n";
     }
 }
