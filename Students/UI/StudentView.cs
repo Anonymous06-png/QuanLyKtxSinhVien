@@ -29,6 +29,7 @@ internal sealed class StudentView : UserControl
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 82));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+        Theme.Input(_search);
         _find.TabIndex = 1;
         _reset.TabIndex = 2;
         _reset.Margin = new Padding(8, 0, 0, 0);

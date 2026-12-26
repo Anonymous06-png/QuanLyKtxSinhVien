@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><EnableWindowsTargeting>true</EnableWindowsTargeting></PropertyGroup>
   <ItemGroup><ProjectReference Include="../Core/Ktx.TV3.Core.csproj" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../Controls/**/*.cs" />
+  </ItemGroup>
 </Project>

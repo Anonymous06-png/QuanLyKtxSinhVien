@@ -4,7 +4,7 @@ Project cuối kỳ môn Lập trình nâng cao: C# WinForms, .NET 10, SQLite, m
 
 ## Chạy ngay, không cần Visual Studio
 
-1. Tải [KTX_ChayNgay.zip](https://github.com/Anonymous06-png/QuanLyKtxSinhVien/raw/ban-chay-ngay/KTX_ChayNgay.zip) (44 MB, để ở nhánh `ban-chay-ngay`).
+1. Tải [KTX_ChayNgay.zip](https://github.com/Anonymous06-png/QuanLyKtxSinhVien/raw/ban-chay-ngay/KTX_ChayNgay.zip) (44 MB, để ở nhánh `ban-chay-ngay`; đây là bản giao diện cũ, chưa có đăng nhập).
 2. Chuột phải file zip, chọn **Extract All**.
 3. Mở `Ktx.Desktop.exe`. Nếu Windows hiện "Windows protected your PC" thì chọn **More info**, rồi **Run anyway** (app tự build nên không có chữ ký).
 
@@ -30,6 +30,15 @@ Kiểm thử tự động (dùng database tạm, không đụng dữ liệu củ
 dotnet run --project Tests/Ktx.SmokeTest
 ```
 
+## Đăng nhập
+
+App mở màn hình đăng nhập trước. Tài khoản **dùng thử**, chỉ để làm bài tập:
+
+- Tên đăng nhập: `admin`
+- Mật khẩu: `Ktx@2026`
+
+Tài khoản này được tạo tự động ở lần mở đầu tiên, kể cả khi máy đã có dữ liệu của bản cũ. Database chỉ lưu muối (Salt) và kết quả băm PBKDF2 (Hash) trong bảng `TaiKhoan`, không lưu mật khẩu thật. Mọi tài khoản có quyền như nhau, không phân quyền.
+
 ## Trước khi test: cất dữ liệu cũ
 
 App lưu dữ liệu ở `%LocalAppData%\QuanLyKtxSinhVien\Demo`, **dùng chung với bản KTX_Final cũ**. Nếu máy đã chạy bản cũ, hãy đổi tên thư mục, đừng xóa:
@@ -40,7 +49,7 @@ App lưu dữ liệu ở `%LocalAppData%\QuanLyKtxSinhVien\Demo`, **dùng chung 
 
 ## 13 bước test
 
-Làm đúng thứ tự, trên dữ liệu mẫu mới. Lúc đầu Trang chủ phải hiện 3 sinh viên đang ở và 2 phòng còn chỗ.
+Đăng nhập trước. Làm đúng thứ tự, trên dữ liệu mẫu mới. Lúc đầu Trang chủ phải hiện 3 sinh viên đang ở và 2 phòng còn chỗ.
 
 | # | Thao tác | Kết quả đúng |
 |---|---|---|
@@ -60,7 +69,7 @@ Làm đúng thứ tự, trên dữ liệu mẫu mới. Lúc đầu Trang chủ p
 
 Thử thêm phím tắt: bấm **Alt+4** rồi bấm ngay **Alt+5**, app phải mở Hợp đồng rồi Hóa đơn.
 
-13 bước này đã chạy đạt trên Linux qua Wine, **chưa chạy trên Windows thật**. Bước nào sai, tạo một [Issue](../../issues) ghi số bước, kết quả bạn thấy và ảnh chụp màn hình.
+13 bước này đã chạy đạt trên Linux qua Wine, **chưa chạy trên Windows thật**. Wine không hỗ trợ hàm PBKDF2 của Windows, nên khi chạy bằng Wine phần băm mật khẩu được thay tạm; hàm thật mới chạy trong kiểm thử tự động trên Linux. Bước nào sai, tạo một [Issue](../../issues) ghi số bước, kết quả bạn thấy và ảnh chụp màn hình.
 
 ## Cấu trúc code
 
@@ -69,6 +78,8 @@ Thử thêm phím tắt: bấm **Alt+4** rồi bấm ngay **Alt+5**, app phải 
 | `App` | Cửa sổ chính, giao diện chung, cấu hình dependency injection |
 | `Students`, `Rooms` | Sinh viên, phòng (TV1) |
 | `Contracts`, `Home` | Hợp đồng, nhận và trả phòng, lịch sử lưu trú, thống kê trang chủ (TV2) |
+| `Accounts` | Đăng nhập: `LoginForm` gọi `AccountBus`, `AccountBus` gọi `AccountDal` |
+| `Controls` | Nút, khung bo góc và nhãn trạng thái dùng chung cho mọi trang |
 | `TV3` | Hóa đơn, thanh toán, doanh thu (TV3) |
 | `Shared` | Tạo database và dữ liệu mẫu |
 | `Tests` | Kiểm thử tự động |

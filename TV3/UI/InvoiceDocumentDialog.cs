@@ -9,7 +9,7 @@ internal sealed class InvoiceDocumentDialog : Form
     public InvoiceDocumentDialog(InvoiceRow invoice)
     {
         Text = $"Hóa đơn #{invoice.Id} — {invoice.MaPhong} — {invoice.Ky}";
-        Font = Tv3Theme.Face(); BackColor = Tv3Theme.Canvas;
+        Font = Tv3Theme.Face(); BackColor = Tv3Theme.Surface; ForeColor = Tv3Theme.Ink;
         AutoScaleMode = AutoScaleMode.Dpi; StartPosition = FormStartPosition.CenterParent;
         Size = new Size(780,560); MinimumSize = new Size(650,480);
         var layout = Tv3Theme.Table(1,5); layout.Padding = new Padding(24);
@@ -33,9 +33,11 @@ internal sealed class InvoiceDocumentDialog : Form
         };
         layout.Controls.Add(grid,0,2);
         layout.Controls.Add(Tv3Theme.Label($"TỔNG CỘNG: {invoice.TongTien:N0} đồng",18,true),0,3);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        var close = new Button { Text = "Đóng", AutoSize = true, Height = 34, DialogResult = DialogResult.Cancel };
-        var save = new Button { Text = "Lưu hóa đơn (.txt)", AutoSize = true, Height = 34 };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
+        var close = Tv3Theme.Button("Đóng"); close.DialogResult = DialogResult.Cancel;
+        var save = Tv3Theme.Button("Lưu hóa đơn (.txt)",true);
+        foreach (var b in new[] { close,save })
+        { b.Dock = DockStyle.None; b.Size = new Size(170,38); b.Margin = new Padding(12,2,0,2); }
         save.Click += (_, _) =>
         {
             using var picker = new SaveFileDialog

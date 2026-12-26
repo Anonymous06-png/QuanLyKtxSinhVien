@@ -51,6 +51,7 @@ internal sealed class StudentEditor : Form
         for (int i = 0; i < inputs.Length; i++)
         {
             var input = inputs[i];
+            Theme.Input(input);
             input.AccessibleName = labels[i];
             input.TabIndex = i;
             input.Anchor = AnchorStyles.Left | AnchorStyles.Right;

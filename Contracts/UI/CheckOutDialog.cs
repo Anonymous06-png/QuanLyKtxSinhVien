@@ -93,6 +93,7 @@ internal sealed class CheckOutDialog : Form
 
     private void Input(int row, string label, Control control)
     {
+        Theme.Input(control);
         control.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         control.AccessibleName = label;
         control.TabIndex = row;

@@ -1,4 +1,5 @@
 using System.Text;
+using Ktx.Accounts;
 using Ktx.Contracts;
 using Ktx.Home;
 using Ktx.Shared;
@@ -180,6 +181,44 @@ internal static class Program
             Equal(new HomeStats(3, 3), await t.Home.GetStatsAsync(), "sau khi trả phòng");
         });
 
+        // Đăng nhập
+        await RunAsync("Đăng nhập đúng thì được, tên không phân biệt hoa thường; đăng xuất thì hết phiên", async t =>
+        {
+            Check(t.Accounts.Current is null, "chưa đăng nhập thì Current phải là null");
+            await t.Accounts.LoginAsync(" ADMIN ", AccountBus.DemoPassword);
+            Equal("Quản trị viên", t.Accounts.Current?.HoTen, "người đang đăng nhập");
+            t.Accounts.Logout();
+            Check(t.Accounts.Current is null, "đăng xuất thì Current phải là null");
+        });
+        await RunAsync("Sai mật khẩu, sai tên hoặc để trống đều bị chặn", async t =>
+        {
+            await ThrowsAsync<InvalidOperationException>(() => t.Accounts.LoginAsync("admin", "ktx@2026"), "không đúng");
+            await ThrowsAsync<InvalidOperationException>(
+                () => t.Accounts.LoginAsync("khongco", AccountBus.DemoPassword), "không đúng");
+            await ThrowsAsync<InvalidOperationException>(() => t.Accounts.LoginAsync("' OR 1=1 --", "x"), "không đúng");
+            await ThrowsAsync<ArgumentException>(() => t.Accounts.LoginAsync(" ", "x"), "tên đăng nhập");
+            await ThrowsAsync<ArgumentException>(() => t.Accounts.LoginAsync("admin", ""), "mật khẩu");
+            Check(t.Accounts.Current is null, "bị chặn thì Current phải là null");
+        });
+        await RunAsync("Khởi tạo lại không tạo thêm tài khoản; CSDL không lưu mật khẩu thật", async t =>
+        {
+            await t.InitializeAsync();
+            Equal(1L, await t.NumberAsync("SELECT COUNT(*) FROM TaiKhoan;"), "số tài khoản");
+            Equal(1L, await t.NumberAsync("""
+                SELECT COUNT(*) FROM TaiKhoan WHERE length(Salt)=16 AND length(Hash)=32
+                    AND instr(Hash, CAST('Ktx@2026' AS BLOB))=0;
+                """), "tài khoản chỉ có muối và kết quả băm");
+        });
+        await RunAsync("Database của bản cũ chưa có bảng TaiKhoan: mở được, giữ dữ liệu, đăng nhập được", async t =>
+        {
+            await t.Contracts.CheckInAsync("SV005", "B201", HomNay, HetHan);
+            await t.ExecuteAsync("DROP TABLE TaiKhoan;");
+            await t.InitializeAsync();
+            Equal(5, (await t.Contracts.SearchAsync()).Count, "số hợp đồng sau khi mở lại");
+            Equal(2L, await t.NumberAsync("PRAGMA user_version;"), "user_version");
+            await t.Accounts.LoginAsync(AccountBus.DemoUsername, AccountBus.DemoPassword);
+        });
+
         Console.WriteLine($"Kết quả: {_pass} PASS, {_fail} FAIL");
         return _fail == 0 ? 0 : 1;
     }
@@ -238,6 +277,7 @@ internal sealed class TestDb
     public ContractBus Contracts { get; }
     public BillingBus Billing { get; }
     public HomeBus Home { get; }
+    public AccountBus Accounts { get; }
 
     public TestDb(string path)
     {
@@ -247,6 +287,7 @@ internal sealed class TestDb
         Contracts = new ContractBus(_contractDal);
         Billing = new BillingBus(_billingDal);
         Home = new HomeBus(new HomeDal(_db));
+        Accounts = new AccountBus(new AccountDal(_db));
     }
 
     // Cùng thứ tự với App/Program.cs.
@@ -255,6 +296,7 @@ internal sealed class TestDb
         await _db.InitializeAsync();
         await _contractDal.InitializeAsync();
         await _billingDal.InitializeAsync();
+        await Accounts.InitializeAsync();
     }
 
     public async Task<long> ActiveIdAsync(string maSV) =>

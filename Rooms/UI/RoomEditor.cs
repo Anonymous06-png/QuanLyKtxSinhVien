@@ -117,6 +117,7 @@ internal sealed class RoomEditor : Form
 
     private void Field(int index, string label, Control control)
     {
+        if (control is not CheckBox) Theme.Input(control);
         control.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         control.AccessibleName = label;
         control.TabIndex = index;

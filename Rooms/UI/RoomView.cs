@@ -1,3 +1,4 @@
+using Ktx.Controls;
 using Ktx.Desktop;
 
 namespace Ktx.Rooms;
@@ -29,11 +30,13 @@ public sealed class RoomView : UserControl
         _filter.SelectedIndex = 0;
         var tools = Theme.Table(6, 1);
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 94));
-        tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 121));
+        tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 129));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 87));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 157));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 89));
+        Theme.Input(_filter);
+        _types.Margin = new Padding(8, 0, 0, 0);
         _rooms.TabIndex = 0;
         _types.TabIndex = 1;
         _filter.TabIndex = 2;
@@ -45,6 +48,7 @@ public sealed class RoomView : UserControl
         tools.Controls.Add(_reload, 5, 0);
         Controls.Add(Theme.Page(Theme.Heading("Phòng và loại phòng", _edit, _add), tools, _grid, _status));
         SetColumns();
+        StatusPill.Attach(_grid, nameof(RoomRow.TenTrangThai));
 
         _rooms.Click += async (_, _) => await SwitchModeAsync(false);
         _types.Click += async (_, _) => await SwitchModeAsync(true);
@@ -115,7 +119,7 @@ public sealed class RoomView : UserControl
         var (text, background) = row.TrangThai switch
         {
             RoomFilter.Available => (Theme.Teal, Theme.Tint),
-            RoomFilter.Maintenance => (Color.FromArgb(129, 69, 8), Color.FromArgb(255, 239, 212)),
+            RoomFilter.Maintenance => (Theme.Amber, Theme.Cream),
             _ => (Theme.Blue, Theme.Sky)
         };
         e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = text;

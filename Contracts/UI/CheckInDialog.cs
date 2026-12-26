@@ -89,7 +89,11 @@ internal sealed class CheckInDialog : Form
 
     private void Field(int row, string label, Control control)
     {
-        if (control != _roomInfo) control.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        if (control != _roomInfo)
+        {
+            Theme.Input(control);
+            control.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        }
         control.AccessibleName = label;
         control.TabIndex = row;
         _layout.Controls.Add(Theme.Label(label), 0, row);

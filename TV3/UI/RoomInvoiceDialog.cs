@@ -29,7 +29,7 @@ internal sealed class RoomInvoiceDialog : BillingDialog
         : base("Lập hóa đơn phòng, điện và nước")
     {
         _rooms = rooms; _meters = meters;
-        ClientSize = new Size(630,540);
+        ClientSize = new Size(630,588);
         Field("Phòng",_room); Field("Kỳ hạn",_period);
         Field("Điện sử dụng (kWh)",_electricity); Field("Nước sử dụng (m³)",_water);
         Field("Tiền phòng (đ)",_rent); Field("Đơn giá điện (đ/kWh)",_electricityRate);

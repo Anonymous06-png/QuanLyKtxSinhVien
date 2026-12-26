@@ -1,4 +1,5 @@
 using System.Globalization;
+using Ktx.Controls;
 using Ktx.Desktop;
 using Ktx.Rooms;
 using Ktx.Students;
@@ -46,6 +47,8 @@ internal sealed class ContractView : UserControl
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 82));
         tools.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+        Theme.Input(_search);
+        Theme.Input(_filter);
         _find.TabIndex = 2;
         _reset.TabIndex = 3;
         _reset.Margin = new Padding(8, 0, 0, 0);
@@ -64,6 +67,7 @@ internal sealed class ContractView : UserControl
         Theme.Column(_grid, nameof(Contract.NgayKetThuc), "Ngày hết hạn", 104);
         Theme.Column(_grid, nameof(Contract.NgayTraPhong), "Ngày trả", 92);
         Theme.Column(_grid, nameof(Contract.TrangThai), "Trạng thái", 104, center, bold: true);
+        StatusPill.Attach(_grid, nameof(Contract.TrangThai));
         Controls.Add(Theme.Page(Heading(), tools, _grid, _status));
 
         _find.Click += async (_, _) => await ReloadAsync();
@@ -125,6 +129,7 @@ internal sealed class ContractView : UserControl
                 break;
             case nameof(Contract.TrangThai) when !Theme.HighContrast:
                 e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = row.ConHieuLuc ? Theme.Teal : Theme.Muted;
+                e.CellStyle.BackColor = e.CellStyle.SelectionBackColor = row.ConHieuLuc ? Theme.Tint : Color.FromArgb(233, 238, 243);
                 break;
         }
     }

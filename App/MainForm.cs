@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using Ktx.Accounts;
 using Ktx.Contracts;
+using Ktx.Controls;
 using Ktx.Home;
 using Ktx.Students;
 using Ktx.Rooms;
@@ -12,7 +14,9 @@ internal sealed class MainForm : Form
     private const string Title = "QUẢN LÝ KTX SINH VIÊN";
     private readonly TableLayoutPanel _layout = Theme.Table(2, 1);
     private readonly Panel _content = new() { Dock = DockStyle.Fill, Margin = Padding.Empty, TabIndex = 1 };
-    private readonly Label _state = Theme.Label("Đang mở dữ liệu…", 9.5f, false, Theme.Muted);
+    private readonly AccountBus _accountBus;
+    private readonly Label _user = Theme.Label("", 10, false, Theme.Muted);
+    private readonly Button _logout = Theme.Button("Đăng xuất");
     private readonly Label _brand = Theme.Label("Ký túc xá", 15, true, Theme.HighContrast ? Theme.Ink : Color.White);
     private readonly Label _navCaption = Theme.Label("DANH MỤC", 9, true, Theme.HighContrast ? Theme.Ink : Color.FromArgb(173, 199, 219));
     private readonly ToolTip _tips = new();
@@ -22,18 +26,23 @@ internal sealed class MainForm : Form
         new("Hợp đồng", Symbol.Contract), new("Hóa đơn", Symbol.Invoice)
     ];
     private readonly HomeBus _homeBus;
-    private readonly Label _studentCount = Theme.Label("–", 20, true, Theme.Teal);
-    private readonly Label _roomCount = Theme.Label("–", 20, true, Theme.Blue);
+    private readonly Label _studentCount = Theme.Label("–", 34, true, Theme.Teal);
+    private readonly Label _roomCount = Theme.Label("–", 34, true, Theme.Blue);
     private readonly Label _homeNote = Theme.Label(HomeNote, 9.5f, false, Theme.Muted);
     private const string HomeNote = "Dữ liệu mẫu lưu trên máy. Số chỗ được tính từ hợp đồng còn hiệu lực.";
     private readonly Control[] _pages;
 
-    public MainForm(Func<Task> initialize, StudentBus studentBus,
+    // Program.cs đọc sau khi cửa sổ đóng: true thì mở lại màn hình đăng nhập.
+    public bool LoggedOut { get; private set; }
+
+    public MainForm(AccountBus accountBus, StudentBus studentBus,
         RoomBus roomBus, ContractBus contractBus, BillingBus billingBus, HomeBus homeBus)
     {
+        _accountBus = accountBus;
         _homeBus = homeBus;
         SuspendLayout();
         Text = Title;
+        Icon = Theme.AppIcon;
         Font = Theme.Face();
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -50,14 +59,20 @@ internal sealed class MainForm : Form
         workspace.TabIndex = 1;
         workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
         workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var header = Theme.Table(2, 1);
+        var header = Theme.Table(3, 1);
         header.BackColor = Theme.Surface;
         header.Padding = new Padding(24, 0, 24, 0);
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
         header.Controls.Add(Theme.Label(Title, 12, true), 0, 0);
-        _state.TextAlign = ContentAlignment.MiddleRight;
-        header.Controls.Add(_state, 1, 0);
+        _user.Text = _accountBus.Current?.HoTen ?? "";
+        _user.TextAlign = ContentAlignment.MiddleRight;
+        _user.Padding = new Padding(0, 0, 14, 0);
+        _logout.Margin = new Padding(0, 13, 0, 13);
+        _logout.Click += (_, _) => Logout();
+        header.Controls.Add(_user, 1, 0);
+        header.Controls.Add(_logout, 2, 0);
         workspace.Controls.Add(header, 0, 0);
         workspace.Controls.Add(_content, 0, 1);
         _layout.Controls.Add(workspace, 1, 0);
@@ -75,7 +90,7 @@ internal sealed class MainForm : Form
         Resize += (_, _) => Adapt();
         DpiChanged += (_, _) => Adapt();
         ResumeLayout(true);
-        Shown += async (_, _) =>
+        Shown += (_, _) =>
         {
             var area = Screen.FromControl(this).WorkingArea;
             if (Width > area.Width || Height > area.Height)
@@ -84,22 +99,18 @@ internal sealed class MainForm : Form
                 WindowState = FormWindowState.Maximized;
             }
             Adapt();
-            try
-            {
-                await initialize();
-                if (IsDisposed) return;
-                _state.Text = "Dữ liệu mẫu  ·  SQLite";
-                foreach (var b in _nav) b.Enabled = true;
-                ShowPage(0);
-            }
-            catch (Exception ex)
-            {
-                if (IsDisposed) return;
-                MessageBox.Show(this, "Không mở được dữ liệu mẫu. Không có dữ liệu nào bị đặt lại.\n\n" + ex.Message,
-                    Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                Close();
-            }
+            foreach (var b in _nav) b.Enabled = true;
+            Activate(); // Đưa cửa sổ lên trước sau khi màn hình đăng nhập đóng.
+            ShowPage(0);
         };
+    }
+
+    // Xóa người đang đăng nhập rồi đóng cửa sổ. Vòng lặp trong Program.cs mở lại LoginForm.
+    private void Logout()
+    {
+        _accountBus.Logout();
+        LoggedOut = true;
+        Close();
     }
 
     private Control Sidebar()
@@ -108,12 +119,14 @@ internal sealed class MainForm : Form
         side.TabIndex = 0;
         side.BackColor = Theme.Navy;
         side.Padding = new Padding(10, 8, 10, 12);
+        side.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         side.RowStyles.Add(new RowStyle(SizeType.Absolute, 69));
         side.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
         foreach (var _ in _nav)
             side.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
         side.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var brand = Theme.Table(2, 1);
+        brand.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         brand.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 49));
         brand.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var mark = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
@@ -121,7 +134,7 @@ internal sealed class MainForm : Form
         {
             int n = mark.LogicalToDeviceUnits(29);
             Symbols.Draw(e.Graphics, Symbol.Building,
-                Theme.HighContrast ? Theme.Ink : Color.FromArgb(111, 225, 203),
+                Theme.HighContrast ? Theme.Ink : Color.FromArgb(246, 196, 83),
                 new Rectangle((mark.Width - n) / 2, (mark.Height - n) / 2, n, n));
         };
         brand.Controls.Add(mark, 0, 0);
@@ -177,46 +190,50 @@ internal sealed class MainForm : Form
 
     private Control Home()
     {
-        var home = Theme.Table(1, 4);
-        home.Padding = new Padding(24, 18, 24, 12);
-        home.RowStyles.Add(new RowStyle(SizeType.Absolute, 53));
-        home.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
+        var home = Theme.Table(1, 3);
+        home.Padding = new Padding(24, 20, 24, 8);
+        home.RowStyles.Add(new RowStyle(SizeType.Absolute, 168));
         home.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        home.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        home.Controls.Add(Theme.Label("Trang chủ", 18, true), 0, 0);
-        var stats = Theme.Table(2, 1);
-        stats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        stats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        stats.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        stats.Controls.Add(Stat(_studentCount, "sinh viên đang ở", new Padding(0, 0, 9, 6)), 0, 0);
-        stats.Controls.Add(Stat(_roomCount, "phòng còn chỗ", new Padding(9, 0, 0, 6)), 1, 0);
-        home.Controls.Add(stats, 0, 1);
+        home.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
+
+        // Dải chào: chữ bên trái, hình ký túc xá bên phải.
+        var frame = new RoundPanel
+        {
+            Dock = DockStyle.Fill, BackColor = Theme.Navy, TabIndex = 1,
+            Margin = new Padding(0, 0, 0, 16), Padding = new Padding(0, 0, 24, 0)
+        };
+        var banner = Theme.Table(2, 1);
+        banner.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        banner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        banner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
+        var light = Theme.HighContrast ? Theme.Ink : Color.White;
+        var welcome = Theme.Table(1, 2);
+        welcome.Padding = new Padding(28, 28, 0, 28);
+        welcome.RowStyles.Add(new RowStyle(SizeType.Percent, 55));
+        welcome.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
+        welcome.Controls.Add(Theme.Label($"Xin chào, {_accountBus.Current?.HoTen}", 20, true, light), 0, 0);
+        welcome.Controls.Add(Theme.Label("Tình hình ký túc xá hôm nay, " + DateTime.Today.ToString("dd/MM/yyyy"), 11, false,
+            Theme.HighContrast ? Theme.Ink : Color.FromArgb(190, 208, 224)), 0, 1);
+        banner.Controls.Add(welcome, 0, 0);
+        banner.Controls.Add(new DormPicture { Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) }, 1, 0);
+        frame.Controls.Add(banner);
+        home.Controls.Add(frame, 0, 0);
+
         var cards = Theme.Table(2, 1);
+        cards.TabIndex = 0;
         cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        cards.Controls.Add(Card(1, "Sinh viên", "Tra cứu theo mã, họ tên và xem phòng đang ở. Thêm hoặc sửa hồ sơ sinh viên.",
+        cards.Controls.Add(Card(1, "Sinh viên", _studentCount, "sinh viên đang ở",
+            "Tra cứu theo mã, họ tên và xem phòng đang ở. Thêm hoặc sửa hồ sơ sinh viên.",
             "Mở danh sách sinh viên"), 0, 0);
-        cards.Controls.Add(Card(2, "Phòng và loại phòng", "Xem phòng còn chỗ, đã đầy hoặc bảo trì. Cập nhật giá thuê và sức chứa.",
+        cards.Controls.Add(Card(2, "Phòng và loại phòng", _roomCount, "phòng còn chỗ",
+            "Xem phòng còn chỗ, đã đầy hoặc bảo trì. Cập nhật giá thuê và sức chứa.",
             "Mở danh sách phòng"), 1, 0);
-        home.Controls.Add(cards, 0, 2);
-        home.Controls.Add(_homeNote, 0, 3);
+        home.Controls.Add(cards, 0, 1);
+        home.Controls.Add(_homeNote, 0, 2);
         // Trang chỉ hiện sau khi khởi tạo CSDL xong; mỗi lần mở lại thì đếm lại.
         home.VisibleChanged += async (_, _) => { if (home.Visible) await LoadStatsAsync(); };
         return home;
-    }
-
-    private static Control Stat(Label number, string caption, Padding margin)
-    {
-        var tile = Theme.Table(2, 1);
-        tile.BackColor = Theme.Surface;
-        tile.Margin = margin;
-        tile.Padding = new Padding(20, 0, 20, 0);
-        tile.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
-        tile.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        tile.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        tile.Controls.Add(number, 0, 0);
-        tile.Controls.Add(Theme.Label(caption, 11, true), 1, 0);
-        return tile;
     }
 
     private async Task LoadStatsAsync()
@@ -237,41 +254,45 @@ internal sealed class MainForm : Form
         }
     }
 
-    private Control Card(int page, string title, string details, string action)
+    // Mỗi thẻ: tiêu đề có biểu tượng, số liệu lớn, mô tả và nút mở trang.
+    private Control Card(int page, string title, Label number, string caption, string details, string action)
     {
-        var card = Theme.Table(1, 4);
-        card.BackColor = Theme.Surface;
-        card.TabIndex = page - 1;
-        card.Margin = page == 1 ? new Padding(0, 6, 9, 5) : new Padding(9, 6, 0, 5);
-        card.Padding = new Padding(20, 12, 20, 18);
-        card.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
-        card.RowStyles.Add(new RowStyle(SizeType.Absolute, 41));
-        card.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
-        card.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        var card = new RoundPanel
+        {
+            Dock = DockStyle.Fill, BackColor = Theme.Surface, TabIndex = page - 1, Padding = new Padding(24, 18, 24, 22),
+            Margin = page == 1 ? new Padding(0, 0, 8, 0) : new Padding(8, 0, 0, 0)
+        };
+        var rows = Theme.Table(1, 5);
+        rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
+        rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+
+        var heading = Theme.Table(2, 1);
+        heading.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        heading.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 38));
+        heading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var symbol = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        symbol.Resize += (_, _) => symbol.Invalidate();
         symbol.Paint += (_, e) =>
         {
-            int diameter = Math.Min(symbol.Height - 3, symbol.LogicalToDeviceUnits(68));
-            if (diameter < 12) return;
-            int y = (symbol.Height - diameter) / 2;
-            using var brush = new SolidBrush(page == 1 ? Theme.Tint : Theme.Sky);
-            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            e.Graphics.FillEllipse(brush, 0, y, diameter, diameter);
-            int inset = diameter / 4;
-            Symbols.Draw(e.Graphics, page == 1 ? Symbol.Student : Symbol.Room,
-                page == 1 ? (Theme.HighContrast ? Theme.Ink : Theme.Teal) : Theme.Blue,
-                new Rectangle(inset, y + inset, diameter - 2 * inset, diameter - 2 * inset));
+            int size = symbol.LogicalToDeviceUnits(26);
+            Symbols.Draw(e.Graphics, page == 1 ? Symbol.Student : Symbol.Room, number.ForeColor,
+                new Rectangle(0, (symbol.Height - size) / 2, size, size));
         };
-        card.Controls.Add(symbol, 0, 0);
-        card.Controls.Add(Theme.Label(title, 15, true), 0, 1);
+        heading.Controls.Add(symbol, 0, 0);
+        heading.Controls.Add(Theme.Label(title, 13, true), 1, 0);
+        rows.Controls.Add(heading, 0, 0);
+        rows.Controls.Add(number, 0, 1);
+        rows.Controls.Add(Theme.Label(caption, 11, true), 0, 2);
         var copy = Theme.Label(details, 10, false, Theme.Muted);
         copy.TextAlign = ContentAlignment.TopLeft;
-        copy.Padding = new Padding(0, 3, 0, 0);
-        card.Controls.Add(copy, 0, 2);
+        copy.Padding = new Padding(0, 6, 0, 0);
+        rows.Controls.Add(copy, 0, 3);
         var button = Theme.Button(action, true);
         button.Click += (_, _) => ShowPage(page);
-        card.Controls.Add(button, 0, 3);
+        rows.Controls.Add(button, 0, 4);
+        card.Controls.Add(rows);
         return card;
     }
 
@@ -308,12 +329,16 @@ internal sealed class NavButton : Button
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        var bg = SelectedPage ? Theme.Teal :
-            _hover && !Theme.HighContrast ? Color.FromArgb(41, 64, 88) : Theme.Navy;
+        var bg = SelectedPage ? (Theme.HighContrast ? Theme.Teal : Color.FromArgb(44, 72, 101)) :
+            _hover && !Theme.HighContrast ? Color.FromArgb(33, 56, 81) : Theme.Navy;
         var fg = SelectedPage ? Theme.OnTeal :
             Theme.HighContrast ? Theme.Ink : Color.FromArgb(221, 233, 244);
         if (!Enabled) fg = Theme.HighContrast ? Theme.Ink : Color.FromArgb(159, 181, 200);
-        e.Graphics.Clear(bg);
+        e.Graphics.Clear(Theme.Navy);
+        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        int radius = LogicalToDeviceUnits(12);
+        using (var brush = new SolidBrush(bg))
+            e.Graphics.FillRoundedRectangle(brush, new Rectangle(0, 0, Width - 1, Height - 1), new Size(radius, radius));
         int size = LogicalToDeviceUnits(21);
         int x = Compact ? (Width - size) / 2 : LogicalToDeviceUnits(14);
         Symbols.Draw(e.Graphics, _symbol, fg, new Rectangle(x, (Height - size) / 2, size, size));
@@ -325,8 +350,9 @@ internal sealed class NavButton : Button
         }
         if (SelectedPage)
         {
-            using var accent = new SolidBrush(fg);
-            e.Graphics.FillRectangle(accent, 0, 0, LogicalToDeviceUnits(3), Height);
+            // Vạch vàng cùng màu cửa sổ sáng đèn trong hình ký túc xá.
+            using var accent = new SolidBrush(Theme.HighContrast ? fg : Color.FromArgb(246, 196, 83));
+            e.Graphics.FillRectangle(accent, 0, Height / 4, LogicalToDeviceUnits(4), Height / 2);
         }
         if (Focused && ShowFocusCues)
             ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -4, -4), fg, bg);
